@@ -232,6 +232,26 @@ a.btn{text-decoration:none;color:inherit}
 .btn.big{height:50px;font-size:16px}
 [data-theme=light] .brand img,[data-theme=light] #lg-logo,[data-theme=light] .dh img{filter:invert(1)}
 .cm,.cm *{user-select:text;-webkit-user-select:text}
+/* v2 additions */
+#bnav button.plus{color:var(--tx)}#bnav button.plus .pl{width:48px;height:48px;border-radius:50%;background:var(--tx);color:var(--inv);display:grid;place-items:center;box-shadow:0 0 16px rgba(255,255,255,.16)}
+[data-theme=light] #bnav button.plus .pl{box-shadow:0 2px 12px rgba(0,0,0,.18)}#bnav button.plus .pl svg{width:26px;height:26px;stroke-width:2.4}#bnav button.plus:active .pl{transform:scale(.92)}
+.runc{display:flex;align-items:center;gap:12px}.runc .st{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}
+.live{width:10px;height:10px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:lv 1.8s infinite;flex:none}.live.off{background:var(--mu);animation:none}
+@keyframes lv{70%{box-shadow:0 0 0 9px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+.btn.go{background:#22c55e;border-color:#22c55e;color:#04210f}.btn.stop{background:transparent;color:var(--red);border-color:rgba(255,59,48,.6)}
+.sub3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.sub3>div{background:var(--card2);border-radius:12px;padding:8px 10px;cursor:pointer}.sub3 b{display:block;font-size:19px;font-weight:700}.sub3 span{font-size:11.5px;color:var(--mu)}
+.plats{display:flex;flex-wrap:wrap;gap:6px}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.thumbs .th{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--card2);border:1px solid var(--bd)}
+.thumbs .th img,.thumbs .th video{width:100%;height:100%;object-fit:cover;display:block}.thumbs .th .rm{position:absolute;top:5px;right:5px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;display:grid;place-items:center}
+.thumbs .th .vt{position:absolute;left:6px;bottom:6px;font-size:10.5px;background:rgba(0,0,0,.65);color:#fff;border-radius:6px;padding:1px 6px}
+.chip[disabled]{opacity:.4;pointer-events:none}.chip.big{padding:7px 14px;font-size:13px}
+.hthumb{width:54px;height:54px;border-radius:10px;object-fit:cover;background:var(--card2);border:1px solid var(--bd);flex:none;display:grid;place-items:center}
+.res{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-top:1px solid var(--bd);font-size:13px}.res:first-child{border-top:0}.res .pn{width:86px;flex:none;color:var(--mu)}
+.okc{color:#22c55e}.bad{color:var(--red)}
+.studio-h{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.paused{max-width:420px;margin:12vh auto 0;text-align:center}
+.ico-prev{width:64px;height:64px;border-radius:50%;object-fit:cover;border:1.5px solid var(--tx);flex:none}
+.memo{font-size:13px;padding:4px 0;border-top:1px solid var(--bd)}.memo:first-child{border-top:0}
 </style>
 </head>
 <body>
@@ -272,10 +292,6 @@ const ic = (n, s) => `<svg class="i" viewBox="0 0 24 24"${s ? ` style="width:${s
 const ROBOT = (s) => `<img src="${ROBOT_SRC}" alt="" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;display:block">`;
 const logoImg = (h) => `<img src="${LOGO}" alt="NEXA" style="height:${h}px;width:auto;display:block">`;
 const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso).getTime()) / 6e4); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
-const INTERESTS = ['Interested', 'Undecided', 'Not Interested', 'No Reply Yet', 'Irrelevant', 'Unclassified'];
-const BADGE = { Interested: 'ok', connected: 'ok', Owner: 'ok', Analyzed: 'demo', Skipped: '', Irrelevant: '' };
-const badge = (t) => `<span class="badge ${BADGE[t] ?? ''}">${esc(t)}</span>`;
-const toggle = (k, on) => `<button class="tg ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" data-act="tg" data-k="${k}"></button>`;
 let toastT;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
 function sheet(html) { $('#overlay').innerHTML = `<div class="bk" data-act="close"></div><div class="sheet" role="dialog"><div class="grab"></div>${html}</div>`; }
@@ -377,34 +393,6 @@ async function loadLegal() {
 }
 const legalPages = () => Object.values({ ...Object.fromEntries(Object.entries(LEGAL_DEFAULT).map(([k, v]) => [k, { slug: k, ...v, updated_at: null }])), ...(S.legal || {}) });
 
-/* ---------- state ---------- */
-let S = { tab: 'dash', stack: [], inboxTab: 'clients', ls: '', lf: 'all', chat: [], prospects: [], services: [], keywords: [], lessons: [], integrations: [], allowed: [], activity: [], notifs: [], msgs: {}, chatUnread: false, lastSeenAt: '', prof: null, sentBy: {}, sentToday: 0, svcErr: false, legal: {}, settings: {}, owner: false, uid: '', email: '', busy: false, searching: false, lang: localStorage.getItem('nexa.lang') || 'hi-IN' };
-const connOf = (p) => S.integrations.find((i) => i.platform === p);
-const activeSvc = () => S.services.filter((s) => s.active);
-const tgtTotal = () => activeSvc().reduce((a, s) => a + (s.daily_target || 0), 0);
-const sentOf = (name) => S.sentBy[name] || 0;
-
-async function loadAll() {
-  const q = (p) => db(p).catch((e) => { toast(e.message); return null; });
-  const day = new Date(); day.setHours(0, 0, 0, 0);
-  const [prof, set, kw, les, int, pr, ch, act, nt, sent, sv] = await Promise.all([
-    q(`profiles?id=eq.${S.uid}&select=*`), q(`settings?user_id=eq.${S.uid}&select=*`), q('keywords?select=*&order=created_at.asc'), q('lessons?select=*&active=eq.true&order=created_at.asc'),
-    q('integrations?select=*'), q('prospects?select=*&order=last_activity.desc&limit=300'), q('chat_messages?select=role,content,created_at&order=created_at.desc&limit=60'), q('activity_log?select=*&order=created_at.desc&limit=8'),
-    q('notifications?select=*&order=created_at.desc&limit=50'),
-    db(`messages?select=id,prospects(service)&direction=eq.out&kind=eq.outreach&created_at=gte.${day.toISOString()}`).catch(() => null),
-    db('services?select=*&order=created_at.asc').then((r) => { S.svcErr = false; return r; }).catch(() => { S.svcErr = true; return null; }),
-  ]);
-  if (prof?.[0]) S.owner = !!prof[0].is_owner;
-  if (set?.[0]) S.settings = set[0];
-  if (kw) S.keywords = kw; if (les) S.lessons = les; if (int) S.integrations = int; if (pr) S.prospects = pr; if (act) S.activity = act; if (nt) S.notifs = nt; if (sv) S.services = sv;
-  if (sent) { S.sentToday = sent.length; S.sentBy = {}; sent.forEach((m) => { const n = m.prospects?.service; if (n) S.sentBy[n] = (S.sentBy[n] || 0) + 1; }); }
-  if (ch) { S.chat = ch.reverse(); S.lastSeenAt = S.chat.length ? S.chat[S.chat.length - 1].created_at : ''; }
-  if (S.owner) S.allowed = (await q('allowed_emails?select=*&order=added_at.asc')) || [];
-  await loadLegal();
-}
-async function loadMsgs(id) { try { S.msgs[id] = await db(`messages?prospect_id=eq.${id}&select=*&order=created_at.asc`); } catch (e) { S.msgs[id] = S.msgs[id] || []; } }
-
-
 async function seedLegal() { if (!S.owner) return; const miss = Object.keys(LEGAL_DEFAULT).filter((k) => !S.legal[k]); if (!miss.length) return; try { await db('legal_pages?on_conflict=slug', { method: 'POST', headers: { Prefer: 'return=minimal,resolution=ignore-duplicates' }, body: JSON.stringify(miss.map((k) => ({ slug: k, title: LEGAL_DEFAULT[k].title, body: LEGAL_DEFAULT[k].body }))) }); await loadLegal(); } catch (e) {} }
 async function pollChat() {
   if (document.hidden || S.busy || !S.uid) return;
@@ -413,24 +401,7 @@ async function pollChat() {
 }
 function chatDot() { const b = $('#bnav [data-v=chat]'); if (b) { b.querySelector('.dot')?.remove(); if (S.chatUnread) b.insertAdjacentHTML('beforeend', '<i class="dot" style="position:absolute;top:8px;margin-left:16px"></i>'); } $('#fab')?.classList.toggle('unread', S.chatUnread); }
 function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('nexa.theme', t); document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#f4f4f4' : '#050505'); }
-/* ---------- chat ---------- */
 const md = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[-•] (.+)$/gm, '• $1');
-function chatView() {
-  const msgs = S.chat.map((m, i) => m.role === 'user'
-    ? `<div class="cm u">${esc(m.content)}</div>`
-    : `<div class="cm a${m.err ? ' bad' : ''}"><div>${md(m.content)}</div><div class="acts"><button data-act="copy" data-i="${i}" aria-label="Copy">${ic('copy', 16)}</button><button data-act="speak" data-i="${i}" aria-label="Listen">${ic('vol', 16)}</button></div></div>`).join('');
-  const empty = `<div class="empty"><div class="ico" style="width:auto;padding:0 16px;border-radius:14px">${logoImg(16)}</div><p>NEXA is ready.</p><p class="sm">Type or speak in English, Hindi or Hinglish. Targets, keywords and limits can all be changed from here.</p><div class="chips" style="justify-content:center;margin-top:12px">${['Show my status', 'Search now', "Set today's keywords"].map((x) => `<button class="chip" data-act="quick" data-t="${x}">${x}</button>`).join('')}</div></div>`;
-  return `<div class="chatwrap"><div class="cmsgs" id="cmsgs">${msgs || empty}${S.busy ? '<div class="typing"><i></i><i></i><i></i></div>' : ''}</div>
-  <div class="cin"><button class="ib" data-act="lang" aria-label="Voice language" style="font-size:12px;font-weight:700">${S.lang === 'hi-IN' ? 'HI' : 'EN'}</button><textarea id="ctext" rows="1" placeholder="Message NEXA…" aria-label="Message"></textarea><button class="ib" data-act="mic" id="micb" aria-label="Speak">${ic('mic', 22)}</button><button class="ib send" data-act="send" aria-label="Send">${ic('send', 22)}</button></div></div>`;
-}
-function paintChat() { const w = $('.chatwrap'); if (!w) return; const keep = $('#ctext')?.value; w.outerHTML = chatView(); $('#ctext').value = keep || ''; const m = $('#cmsgs'); m.scrollTop = m.scrollHeight; }
-async function send(text) {
-  text = (text || '').trim(); if (!text || S.busy) return;
-  S.chat.push({ role: 'user', content: text }); S.busy = true; paintChat();
-  try { const r = await fn('chat', { text }); S.chat.push({ role: 'assistant', content: r.reply }); }
-  catch (e) { S.chat.push({ role: 'assistant', content: 'Something went wrong: ' + e.message, err: true }); }
-  S.busy = false; paintChat(); loadAll().then(() => { if (S.tab !== 'chat') render(); });
-}
 let rec = null;
 function mic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast('Voice input is not supported in this browser');
@@ -448,156 +419,6 @@ function speak(t) {
   const u = new SpeechSynthesisUtterance(t.replace(/\*\*/g, '')); u.lang = /[\u0900-\u097F]/.test(t) ? 'hi-IN' : 'en-IN'; speechSynthesis.speak(u);
 }
 
-/* ---------- shared bits ---------- */
-const tick = (s = 13) => `<span class="tick">${ic('check', s)}</span>`;
-const bar = (v, t) => `<div class="bar ${t && v >= t ? 'done' : ''}"><i style="width:${t ? Math.min(100, Math.round((v / t) * 100)) : 0}%"></i></div>`;
-const setupNote = '<div class="card"><p class="sm"><b>One setup step left.</b> Run the "services" SQL from the setup guide in Supabase, then reload. Targets and services will work after that.</p></div>';
-
-/* ---------- dashboard ---------- */
-function dashView() {
-  const P = S.prospects, tot = tgtTotal(), sent = S.sentToday, done = tot > 0 && sent >= tot, left = Math.max(0, tot - sent);
-  const intr = P.filter((p) => p.interest === 'Interested'), act = P.filter((p) => p.owner_action).length, bg = P.filter((p) => p.stage !== 'Skipped' && p.interest !== 'Interested').length;
-  const st = (l, v, go) => `<div class="card stat tap" data-act="${go}"><div class="mu sm">${l}</div><div class="v">${v}</div></div>`;
-  const bs = connOf('bluesky'), row = (n, s) => `<div class="kv"><span>${n}</span><span>${s}</span></div>`;
-  return `<div>${S.svcErr ? setupNote : ''}
-  <div class="card"><div class="row"><div class="grow"><div class="mu sm">Messages sent today</div><div class="big">${sent}<span class="mu"> / ${tot}</span></div></div>${done ? tick(20) : ''}</div>${bar(sent, tot)}
-  <p class="sm ${done ? '' : 'mu'}" style="margin-top:8px">${!tot ? 'No target yet. Add a service to set your daily target.' : done ? 'Daily target complete.' : `${left} more to reach today's target.`}</p></div>
-  <div class="sec"><h2>Targets by service</h2><button class="link" data-act="tab" data-v="services">Manage</button></div>
-  <div class="card list">${activeSvc().map((s) => { const n = sentOf(s.name), d = n >= s.daily_target; return `<div><div class="row"><span class="grow b">${esc(s.name)}</span><span class="sm ${d ? '' : 'mu'}">${n} / ${s.daily_target}</span>${d ? tick() : ''}</div>${bar(n, s.daily_target)}</div>`; }).join('') || '<p class="mu sm">No services yet.</p>'}</div>
-  <div class="grid s" style="margin-top:14px">${st('Leads found', P.length, 'goleads')}${st('Chats in background', bg, 'goleads')}${st('Interested clients', intr.length, 'goinbox')}${st('Need your action', act, 'goinbox')}</div>
-  <button class="btn p w ask" style="margin-top:14px" data-act="tab" data-v="chat">${ROBOT(28)} Chat with AI</button>
-  <div class="sec"><h2>Connections</h2></div><div class="card">${row('Bluesky', bs?.status === 'connected' ? badge('connected') : badge('Not connected'))}${row('Mastodon', badge('Public search'))}${row('Gmail', badge('Coming soon'))}${row('Threads', badge('Awaiting Meta approval'))}</div>
-  <div class="sec"><h2>Recent activity</h2></div><div class="card">${S.activity.map((a) => `<div class="sm" style="padding:5px 0">${esc(a.detail)} <span class="mu xs">· ${ago(a.created_at)}</span></div>`).join('') || '<p class="mu sm">Nothing yet. Add a service and run a search.</p>'}</div></div>`;
-}
-
-/* ---------- services (targets + auto keywords) ---------- */
-const PRESETS = [10, 20, 50, 100, 300];
-function servicesView() {
-  const tot = tgtTotal(), sent = S.sentToday;
-  const card = (s) => { const n = sentOf(s.name), d = n >= s.daily_target && s.daily_target > 0, kws = S.keywords.filter((k) => k.service === s.name);
-    return `<div class="card col"><div class="row"><span class="grow b" style="font-size:16px">${esc(s.name)}</span>${d ? tick() : ''}${toggle('sv:' + s.id, s.active)}</div>
-    <div><div class="row"><span class="mu sm grow">Sent today</span><span class="sm">${n} / ${s.daily_target}</span></div>${bar(n, s.daily_target)}${d ? '<p class="sm" style="margin-top:6px">Target reached. NEXA will not send more today.</p>' : ''}</div>
-    <div><div class="mu sm" style="margin-bottom:6px">Daily target (also the limit)</div><div class="chips">${PRESETS.map((p) => `<button class="chip ${s.daily_target === p ? 'sel' : ''}" data-act="settgt" data-id="${s.id}" data-v="${p}">${p}</button>`).join('')}<input type="number" min="0" max="1000" class="tin" value="${PRESETS.includes(s.daily_target) ? '' : s.daily_target}" placeholder="Custom" data-act="custgt" data-id="${s.id}"></div></div>
-    <div><div class="mu sm" style="margin-bottom:6px">Keywords NEXA searches</div>${kws.length ? `<div class="chips">${kws.map((k) => `<span class="chip ${k.source === 'manual' ? 'man' : ''}">${esc(k.text)}<button class="cx" data-act="delkw" data-id="${k.id}" aria-label="Remove keyword">×</button></span>`).join('')}</div>` : '<p class="mu sm">NEXA is writing keywords for this service…</p>'}<div class="row" style="margin-top:8px"><input id="kwin-${s.id}" placeholder="Add your own keyword"><button class="ib" data-act="addkw" data-id="${s.id}" aria-label="Add keyword">${ic('plus', 20)}</button></div></div>
-    <div class="row wrap"><button class="btn sm" data-act="genkw" data-id="${s.id}">Regenerate keywords</button><button class="btn sm danger" data-act="delsv" data-id="${s.id}">Delete</button></div></div>`; };
-  return `<div>${S.svcErr ? setupNote : ''}
-  <div class="card"><div class="row"><div class="grow"><div class="mu sm">Total daily target</div><div class="big">${tot}</div></div><div class="grow" style="text-align:right"><div class="mu sm">Sent today</div><div class="big">${sent}</div></div>${tot > 0 && sent >= tot ? tick(20) : ''}</div>${bar(sent, tot)}<p class="mu xs" style="margin-top:8px">The target is also the limit. NEXA never sends more first messages than this in a day. Raise it any time.</p></div>
-  <div class="sec"><h2>Add a service</h2></div><div class="card col"><input id="sv-n" placeholder="e.g. Video Editing, Logo Design, Social Media Management"><div class="mu sm">Daily target</div><div class="chips">${PRESETS.map((p) => `<button class="chip ${(S.newTgt || 20) === p ? 'sel' : ''}" data-act="newtgt" data-v="${p}">${p}</button>`).join('')}</div><button class="btn p" data-act="addsv">${ic('plus', 16)} Add service</button></div>
-  <div class="sec"><h2>Your services</h2></div><div class="list">${S.services.map(card).join('') || '<div class="empty"><p>No services yet.</p><p class="sm">Add the work you offer. NEXA writes the keywords and finds clients for each service.</p></div>'}</div></div>`;
-}
-
-/* ---------- leads + clients ---------- */
-const chan = (p) => (p.contact_channel === 'email' ? p.contact_email : p.contact_channel === 'whatsapp' ? 'WhatsApp ' + p.contact_phone : p.platform + ' DM');
-function pCard(p) {
-  return `<div class="card tap" data-act="client" data-id="${p.id}"><div class="row"><div class="grow"><div class="b">${esc(p.author_name || p.author_handle)}</div><div class="mu sm">@${esc(p.author_handle)} · ${esc(p.platform)}${p.service ? ' · ' + esc(p.service) : ''}</div></div>${badge(p.interest === 'Interested' ? 'Interested' : p.stage)}</div>
-  <p class="sm" style="margin:8px 0 4px">${esc((p.summary || p.post_text || '').slice(0, 140))}${(p.summary || p.post_text || '').length > 140 ? '…' : ''}</p>
-  <div class="row wrap mu xs"><span>Contact: ${esc(chan(p))}</span><span>Match ${p.relevance ?? '-'}%</span><span>${ago(p.found_at)}</span></div>${p.owner_action ? `<p class="sm" style="margin-top:6px"><b>Needs you:</b> ${esc(p.owner_action.text || '')}</p>` : ''}</div>`;
-}
-function leadsView() {
-  const l = S.prospects.filter((p) => (S.lf === 'all' || (S.lf === 'rel' ? p.stage !== 'Skipped' : p.stage === 'Skipped')) && (!S.ls || p.service === S.ls));
-  const c = (k, t) => `<button class="${S.lf === k ? 'on' : ''}" data-act="lf" data-v="${k}">${t}</button>`;
-  return `<div><button class="btn p w" data-act="search" ${S.searching ? 'disabled' : ''}>${ic('search', 18)} ${S.searching ? 'Searching…' : 'Search now'}</button>
-  <p class="mu xs" style="margin:8px 0 0">NEXA talks to these leads in the background. You are told only when a client reaches payment talk or needs your decision.</p>
-  <div class="tabs" style="margin-top:14px">${c('all', 'All ' + S.prospects.length)}${c('rel', 'Active ' + S.prospects.filter((p) => p.stage !== 'Skipped').length)}${c('skip', 'Skipped ' + S.prospects.filter((p) => p.stage === 'Skipped').length)}</div>
-  ${S.services.length ? `<div class="fld" style="margin-top:10px"><select data-act="ls"><option value="">All services</option>${S.services.map((s) => `<option ${S.ls === s.name ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>` : ''}
-  <div class="list">${l.map(pCard).join('') || `<div class="empty"><p>No leads yet.</p><p class="sm">Add a service, let NEXA generate its keywords, connect Bluesky, then search.</p></div>`}</div></div>`;
-}
-
-/* ---------- settings ---------- */
-const num = (k, l, v) => `<div class="row"><span class="grow">${l}</span><input type="number" min="0" max="500" style="width:84px" value="${v ?? 0}" data-act="setnum" data-k="${k}"></div>`;
-function settingsView() {
-  const s = S.settings, bs = connOf('bluesky'), card = (t, body) => `<div class="sec"><h2>${t}</h2></div><div class="card col">${body}</div>`;
-  const plat = (n, st) => `<div class="row"><span class="grow">${n}</span>${badge(st)}</div>`;
-  return `<div>
-  ${card('Account', `<div class="row"><span class="grow">${esc(S.email)}</span>${S.owner ? badge('Owner') : ''}</div><button class="btn sm" data-act="logout">${ic('logout', 16)} Sign out</button>`)}
-  ${card('Connections', `${bs?.status === 'connected' ? `<div class="row"><span class="grow">Bluesky <span class="mu sm">@${esc(bs.account_label)}</span></span>${badge('connected')}</div><button class="btn sm danger" data-act="disc" data-p="bluesky">Disconnect</button>`
-    : `<div><b>Bluesky</b> <span class="mu sm">(search + DM)</span></div><div class="fld"><input id="bs-h" placeholder="Handle, e.g. name.bsky.social" autocapitalize="none" autocomplete="off"></div><div class="fld"><input id="bs-p" type="password" placeholder="App password" autocomplete="off"></div><button class="btn p" data-act="bsconn">Connect Bluesky</button>`}
-  ${plat('Mastodon', 'Public search')}${plat('Gmail', 'Coming soon')}${plat('Threads', 'Awaiting Meta approval')}`)}
-  ${card('Safety limits', `${num('email_daily_limit', 'Emails per day (max)', s.email_daily_limit)}${num('dm_daily_limit', 'DMs per day (max)', s.dm_daily_limit)}<p class="mu xs">Daily targets are set per service in the Services tab.</p>`)}
-  ${card('Switches', `<div class="row"><span class="grow">Auto send<br><span class="mu xs">NEXA sends first messages by itself (coming soon)</span></span>${toggle('s:auto_send', s.auto_send)}</div><div class="row"><span class="grow">AI replies to clients</span>${toggle('s:ai_replies', s.ai_replies)}</div><div class="row"><span class="grow">Contact each person only once</span>${toggle('s:one_contact_per_person', s.one_contact_per_person)}</div>`)}
-  ${card('Pricing rule', '<p class="sm">NEXA never states a price on its own. When a client talks about payment, NEXA asks you first and then says exactly what you tell it.</p>')}
-  ${card('My business', `<textarea id="biz" placeholder="What you do and what kind of clients you want…">${esc(s.business_info || '')}</textarea><button class="btn sm" data-act="savebiz">Save</button>`)}
-  ${card('What NEXA has learned', `${S.lessons.map((l) => `<div class="row"><span class="grow sm">${esc(l.text)}</span><button class="ib" data-act="dell" data-id="${l.id}" aria-label="Forget">${ic('x', 18)}</button></div>`).join('') || '<p class="mu sm">Whatever you teach NEXA in chat is saved here and never forgotten.</p>'}`)}
-  ${S.owner ? card('Access (give to friends)', `${S.allowed.map((a) => `<div class="row"><span class="grow sm">${esc(a.email)}</span>${a.is_owner ? badge('Owner') : `<button class="ib" data-act="dela" data-e="${esc(a.email)}" aria-label="Remove">${ic('trash', 18)}</button>`}</div>`).join('')}<div class="row"><input id="al-e" type="email" placeholder="Friend's Gmail" autocapitalize="none"><button class="ib" data-act="adda" aria-label="Add">${ic('plus', 22)}</button></div><p class="mu xs">While the Google app is in Testing mode, a friend must also be added as a Test user in Google Cloud.</p>`) : ''}
-  </div>`;
-}
-
-/* ---------- full-screen pages: inbox (bell), client, legal, admin ---------- */
-const unreadN = () => S.notifs.filter((n) => !n.read).length;
-function clientPage(id) {
-  const p = S.prospects.find((x) => x.id === id); if (!p) return ['Client', '<p class="mu">Not found.</p>'];
-  const m = S.msgs[id], hist = (m || []).map((x) => x.direction === 'system' ? `<div class="bubble ow" style="margin-bottom:6px">${esc(x.body)}<div class="who">Your instruction · ${ago(x.created_at)}</div></div>` : `<div class="bubble ${x.direction === 'in' ? '' : 'nx'}" style="margin-bottom:6px">${esc(x.body)}<div class="who">${x.direction === 'in' ? 'Client' : 'NEXA'} · ${ago(x.created_at)}</div></div>`).join('');
-  return [p.author_name || p.author_handle, `<div class="col">
-  <div class="card"><div class="row"><div class="grow"><div class="mu sm">@${esc(p.author_handle)}</div></div>${badge(p.interest)}</div>${p.owner_action ? `<div class="banner" style="margin-top:10px"><b>Needs you:</b> ${esc(p.owner_action.text || '')}</div>` : ''}</div>
-  <div class="card"><h3 style="margin-bottom:6px">Summary</h3><p class="sm">${esc(p.summary || 'No summary yet.')}</p>
-  <div class="kv"><span>Requested service</span><span>${esc(p.service || '-')}</span></div><div class="kv"><span>Found on</span><span>${esc(p.platform)}</span></div><div class="kv"><span>Contact</span><span>${esc(chan(p))}</span></div><div class="kv"><span>Stage</span><span>${esc(p.stage)}</span></div><div class="kv"><span>Found</span><span>${ago(p.found_at)}</span></div>
-  ${p.post_url ? `<a class="btn sm" style="margin-top:10px" href="${esc(p.post_url)}" target="_blank" rel="noopener">${ic('link', 16)} Open original post</a>` : ''}</div>
-  <div class="card"><h3 style="margin-bottom:6px">Original post</h3><div class="quote" style="white-space:pre-wrap">${esc(p.post_text)}</div>${(p.requirements || []).length ? `<div class="chips" style="margin-top:8px">${p.requirements.map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>` : ''}</div>
-  <div class="card"><h3 style="margin-bottom:8px">Conversation</h3>${m === undefined ? '<p class="mu sm">Loading…</p>' : hist || '<p class="mu sm">No messages yet.</p>'}</div>
-  <div class="card col"><h3>Tell NEXA what to do with this client</h3><textarea id="ci-t" placeholder="e.g. Tell him the price is ₹400. Or: be formal and say the rate is a bit low."></textarea><div class="row wrap"><button class="btn p" data-act="instruct" data-id="${id}">Send instruction</button><button class="btn" data-act="askai" data-id="${id}">Ask NEXA</button></div><p class="mu xs">NEXA follows your instruction for this client only, and never decides a price itself.</p></div>
-  <div class="card col"><div class="row"><span class="grow">NEXA talks to this client</span>${toggle('pai:' + id, p.ai_enabled)}</div><div class="fld"><label>Interest</label><select data-act="setint" data-id="${id}">${INTERESTS.map((i) => `<option ${i === p.interest ? 'selected' : ''}>${i}</option>`).join('')}</select></div></div></div>`];
-}
-function pageHtml(pg) {
-  if (pg.p === 'inbox') {
-    const intr = S.prospects.filter((p) => p.interest === 'Interested').sort((a, b) => !!b.owner_action - !!a.owner_action), t = S.inboxTab;
-    const seg = `<div class="tabs"><button class="${t === 'clients' ? 'on' : ''}" data-act="inbtab" data-v="clients">Interested Clients ${intr.length}</button><button class="${t === 'notifs' ? 'on' : ''}" data-act="inbtab" data-v="notifs">Notifications ${unreadN() || ''}</button></div>`;
-    const body = t === 'clients' ? `<p class="mu sm" style="margin-bottom:12px">Clients whose conversation reached payment talk. Everything before that is handled by NEXA in the background.</p><div class="list">${intr.map(pCard).join('') || '<div class="empty"><p>No interested clients yet.</p><p class="sm">NEXA will list a client here when they start talking about payment.</p></div>'}</div>`
-      : `<div class="list">${S.notifs.map((n) => `<div class="card ${n.read ? '' : 'unread'}"><div class="b">${esc(n.title)}</div><p class="sm mu">${esc(n.body || '')}</p><div class="xs mu" style="margin-top:4px">${ago(n.created_at)}</div></div>`).join('') || '<div class="empty"><p>No notifications.</p><p class="sm">You are notified only when a client reaches payment talk, needs your decision, or something important fails.</p></div>'}</div>`;
-    return ['Inbox', `<div>${seg}<div style="margin-top:14px">${body}</div></div>`];
-  }
-  if (pg.p === 'profile') { const um = Auth.claims().user_metadata || {}, name = um.full_name || um.name || S.email.split('@')[0], has = !!S.prof && (S.prof.providers.includes('email') || S.prof.hasPw);
-    return ['Profile', `<div class="col"><div class="card" style="text-align:center"><div class="av big">${esc((name[0] || 'U').toUpperCase())}</div><h2 style="margin-top:10px">${esc(name)}</h2><p class="mu sm">${esc(S.email)}</p>${S.owner ? badge('Owner') : ''}</div>
-    <div class="card col"><h3>${S.prof ? (has ? 'Change password' : 'Create password') : 'Password'}</h3>${S.prof ? `${has ? '' : '<p class="mu sm">You signed in with Google. Create a password to also sign in with your email.</p>'}<div class="fld"><input id="pw1" type="password" placeholder="New password (min 8 characters)" autocomplete="new-password"></div><div class="fld"><input id="pw2" type="password" placeholder="Confirm password" autocomplete="new-password"></div><button class="btn p" data-act="setpw">${has ? 'Change password' : 'Create password'}</button>` : '<p class="mu sm">Loading…</p>'}</div>
-    <div class="card"><button class="btn w danger" data-act="logout">${ic('logout', 16)} Sign out</button></div></div>`]; }
-  if (pg.p === 'client') return clientPage(pg.a);
-  if (pg.p === 'legal') { const l = legalPages().find((x) => x.slug === pg.a) || { title: 'Not found', body: '' }; return [l.title, `<div>${mdLite(l.body)}${l.updated_at ? `<p class="mu xs" style="margin-top:20px">Last updated ${new Date(l.updated_at).toLocaleDateString()}</p>` : ''}</div>`]; }
-  if (pg.p === 'admin') return ['Admin Panel', `<div><p class="mu sm" style="margin-bottom:12px">Edit the pages shown in the app. Changes go live immediately.</p><div class="list">${legalPages().map((l) => `<div class="card tap" data-act="push" data-p="adminedit" data-a="${esc(l.slug)}"><div class="row"><span class="grow"><span class="b">${esc(l.title)}</span><br><span class="mu xs">/${esc(l.slug)} · ${l.updated_at ? 'updated ' + ago(l.updated_at) : 'default text'}</span></span>${ic('chev', 18)}</div></div>`).join('')}</div><button class="btn w" style="margin-top:14px" data-act="newpage">${ic('plus', 16)} Add page</button></div>`];
-  if (pg.p === 'adminedit') { const l = legalPages().find((x) => x.slug === pg.a); return ['Edit page', `<div class="col"><div class="fld"><label>Title</label><input id="ae-t" value="${esc(l.title)}"></div><div class="fld"><label>Content (use "# " for headings and "- " for bullets)</label><textarea id="ae-b" style="min-height:48vh">${esc(l.body)}</textarea></div><div class="row wrap"><button class="btn p" data-act="saveleg" data-a="${esc(l.slug)}">Save</button>${LEGAL_DEFAULT[l.slug] ? `<button class="btn" data-act="resetleg" data-a="${esc(l.slug)}">Reset to default</button>` : `<button class="btn danger" data-act="delleg" data-a="${esc(l.slug)}">Delete page</button>`}</div></div>`]; }
-  return ['', ''];
-}
-function renderStack() {
-  const pg = S.stack[S.stack.length - 1], el = $('#stack');
-  fabShow();
-  if (!pg) { el.innerHTML = ''; return; }
-  const [title, body] = pageHtml(pg);
-  el.innerHTML = `<div class="pg"><header><button class="ib" data-act="pop" aria-label="Back">${ic('back')}</button><h1>${esc(title)}</h1></header><div class="body"><div>${body}</div></div></div>`;
-}
-function push(p, a) { S.stack.push({ p, a }); closeDrawer(); renderStack(); if (p === 'client') loadMsgs(a).then(() => { if (S.stack.at(-1)?.a === a) renderStack(); }); if (p === 'inbox') markRead(); if (p === 'profile' && !S.prof) Auth.me().then((u) => { S.prof = { providers: u?.app_metadata?.providers || (u?.identities || []).map((i) => i.provider) || [], hasPw: !!u?.user_metadata?.has_password }; if (S.stack.at(-1)?.p === 'profile') renderStack(); }); }
-function markRead() { if (S.inboxTab !== 'notifs') return; S.notifs.filter((n) => !n.read).forEach((n) => { n.read = true; db(`notifications?id=eq.${n.id}`, { method: 'PATCH', body: JSON.stringify({ read: true }) }).catch(() => {}); }); }
-
-/* ---------- shell ---------- */
-const TABS = [['dash', 'Dashboard', 'home'], ['chat', 'AI Chat', 'msg2'], ['services', 'Services', 'brief'], ['leads', 'Leads', 'userplus'], ['settings', 'Settings', 'gear']];
-function render() {
-  const m = $('#main'), chat = S.tab === 'chat'; m.classList.toggle('chatmode', chat);
-  m.innerHTML = `<div class="page-in">${{ dash: dashView, chat: chatView, services: servicesView, leads: leadsView, settings: settingsView }[S.tab]()}</div>`;
-  $('#bnav').innerHTML = TABS.map(([k, l, i]) => `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}">${ic(i)}<span>${l}</span>${k === 'chat' && S.chatUnread ? '<i class="dot" style="position:absolute;top:8px;margin-left:16px"></i>' : ''}</button>`).join('');
-  const alert = unreadN() || S.prospects.some((p) => p.owner_action);
-  $('#bell').innerHTML = ic('bell') + (alert ? '<i class="dot"></i>' : '');
-  const nm = Auth.claims().user_metadata || {}; $('#prof').innerHTML = `<span class="av">${esc(((nm.full_name || nm.name || S.email || 'U')[0] || 'U').toUpperCase())}</span>`;
-  if (chat) { const e = $('#cmsgs'); e.scrollTop = e.scrollHeight; }
-  renderStack(); fabShow();
-}
-function openDrawer() {
-  const d = [['users', 'Interested Clients', 'inbox:clients'], ['shield', 'Privacy Policy', 'p:legal:privacy'], ['file', 'Terms of Service', 'p:legal:terms'], ...(S.owner ? [['edit', 'Admin Panel', 'p:admin']] : [])];
-  const dark = document.documentElement.dataset.theme !== 'light';
-  $('#drawer').innerHTML = `<div class="dh">${logoImg(20)}</div>${d.map(([i, l, t]) => `<button class="mi" data-act="dgo" data-t="${t}">${ic(i)}<span>${l}</span></button>`).join('')}<button class="mi" data-act="theme" style="margin-top:auto">${ic(dark ? 'moon' : 'sun')}<span>Mode</span><span class="mu xs" style="margin-left:auto">${dark ? 'Dark' : 'Light'}</span></button>`;
-  document.body.classList.add('dr');
-}
-const closeDrawer = () => document.body.classList.remove('dr');
-
-/* ---------- draggable chat button ---------- */
-function fabShow() { const f = $('#fab'); if (!f) return; const on = !$('#app').hidden && S.tab !== 'chat' && !S.stack.length; f.hidden = !on; f.classList.toggle('unread', S.chatUnread); }
-function fabInit() {
-  const f = document.createElement('button'); f.id = 'fab'; f.hidden = true; f.setAttribute('aria-label', 'Chat with NEXA'); f.innerHTML = `<span style="pointer-events:none;display:block">${ROBOT(58)}</span>`; document.body.appendChild(f);
-  const W = 58, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const saved = (() => { try { return JSON.parse(localStorage.getItem('nexa.fab')); } catch (e) { return null; } })();
-  const place = (x, y) => { f.style.left = clamp(x, 8, innerWidth - W - 8) + 'px'; f.style.top = clamp(y, 70, innerHeight - W - 80) + 'px'; f.style.right = 'auto'; f.style.bottom = 'auto'; };
-  place(saved?.x ?? innerWidth - W - 14, saved?.y ?? innerHeight - 190);
-  let sx, sy, ox, oy, drag = false, down = false;
-  f.addEventListener('pointerdown', (e) => { down = true; drag = false; sx = e.clientX; sy = e.clientY; ox = f.offsetLeft; oy = f.offsetTop; f.setPointerCapture(e.pointerId); });
-  f.addEventListener('pointermove', (e) => { if (!down) return; if (!drag && Math.hypot(e.clientX - sx, e.clientY - sy) > 6) { drag = true; f.classList.add('drag'); } if (drag) place(ox + e.clientX - sx, oy + e.clientY - sy); });
-  f.addEventListener('pointerup', () => { down = false; f.classList.remove('drag'); if (drag) { const x = f.offsetLeft + W / 2 < innerWidth / 2 ? 14 : innerWidth - W - 14; place(x, f.offsetTop); localStorage.setItem('nexa.fab', JSON.stringify({ x, y: f.offsetTop })); } else { S.tab = 'chat'; S.stack = []; render(); } });
-}
 /* ---------- intro animation + login screen ---------- */
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let L = { mode: 'signin', email: '', kind: 'signup' };
@@ -637,25 +458,19 @@ function loginView(err, msg) {
 }
 const say = (t, good) => { const er = $('#lg-err'); if (!er) return; er.textContent = t || ''; er.style.color = good ? 'var(--tx)' : ''; };
 const gv = (id) => ($(id)?.value || '').trim();
-async function pubFn(action, body) { try { const r = await fetch(`${CFG.URL}/functions/v1/${CFG.FN}`, { method: 'POST', headers: { apikey: CFG.KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...body }) }); const j = await r.json(); return r.ok ? j : null; } catch (e) { return null; } }
-const HINT = { not_allowed: 'This email is not on the allowed list.', no_account: 'No account found for this email. Tap "Create account" below.', google_only: 'This email was registered with Google. Tap "Continue with Google", or use "Forgot password" to create a password.', has_password: 'Wrong password. Try again, or use "Forgot password".' };
 async function doSignin() {
   const e = gv('#lg-e'), p = $('#lg-p').value; L.email = e; say('');
   if (!validEmail(e)) return say('Enter a valid email address.'); if (!p) return say('Enter your password.');
   try { Auth.save(await Auth.call('token?grant_type=password', { email: e, password: p })); location.reload(); }
   catch (x) {
     if (/not confirmed/i.test(x.message)) { L.mode = 'verify'; L.kind = 'signup'; Auth.call('resend', { type: 'signup', email: e }).catch(() => {}); return loginView(null, 'Please verify your email first. We sent you a code.'); }
-    if (/wrong email or password/i.test(x.message)) { const h = await pubFn('account_hint', { email: e }); return say(HINT[h?.state] || x.message); }
+    if (/wrong email or password/i.test(x.message)) return say('Wrong email or password. Try again, or use "Forgot password".');
     say(x.message);
   }
 }
 async function doSignup() {
   const n = gv('#lg-n'), e = gv('#lg-e'), p = $('#lg-p').value; L.email = e; say('');
   if (n.length < 2) return say('Enter your full name.'); if (!validEmail(e)) return say('Enter a valid email address.'); if (p.length < 8) return say('Password must be at least 8 characters.');
-  const h = await pubFn('account_hint', { email: e });
-  if (h?.state === 'not_allowed') return say(HINT.not_allowed);
-  if (h?.state === 'has_password') return say('An account already exists on this email. Please sign in.');
-  if (h?.state === 'google_only') return say('An account already exists on this email (created with Google). Tap "Continue with Google", or sign in and create a password from your profile.');
   try {
     const j = await Auth.call('signup', { email: e, password: p, data: { full_name: n } });
     if (j.access_token) { Auth.save(j); return location.reload(); }
@@ -669,8 +484,6 @@ async function doVerify() {
 }
 async function doForgot() {
   const e = gv('#lg-e') || L.email; L.email = e; if (!validEmail(e)) return say('Enter a valid email address.');
-  const h = await pubFn('account_hint', { email: e });
-  if (h?.state === 'not_allowed') return say(HINT.not_allowed); if (h?.state === 'no_account') return say(HINT.no_account);
   try { await Auth.call('recover', { email: e }); L.mode = 'reset'; L.kind = 'recovery'; loginView(null, 'Code sent. Check your email.'); } catch (x) { say(x.message); }
 }
 async function doReset() {
@@ -691,7 +504,7 @@ const A = {
   theme() { const t = document.documentElement.dataset.theme; sheet(`<h2>Mode</h2><div class="col" style="margin-top:12px">${[['dark', 'Dark', 'moon'], ['light', 'Light', 'sun']].map(([k, l, i]) => `<button class="btn w ${t === k ? 'p' : ''}" data-act="settheme" data-v="${k}">${ic(i, 18)} ${l}${t === k ? ' ✓' : ''}</button>`).join('')}</div>`); },
   settheme(d) { setTheme(d.v); closeSheet(); closeDrawer(); },
   pubpage(d) { const l = legalPages().find((x) => x.slug === d.a); sheet(`<h2>${esc(l.title)}</h2><div>${mdLite(l.body)}</div><button class="btn w" style="margin-top:14px" data-act="close">Close</button>`); },
-  logout: () => Auth.logout(), close: closeSheet, drawer: closeDrawer, menu: openDrawer,
+  logout: () => Auth.logout(), close: closeSheet, drawer: () => closeDrawer(), menu: () => openDrawer(),
   tab(d) { S.tab = d.v; S.stack = []; if (d.v === 'chat') S.chatUnread = false; render(); },
   goleads() { S.tab = 'leads'; S.stack = []; render(); },
   goinbox() { A.bell(); },
@@ -765,6 +578,533 @@ const A = {
   async resetleg(d) { try { await db(`legal_pages?slug=eq.${d.a}`, { method: 'DELETE' }); await loadLegal(); toast('Reset to default'); S.stack.pop(); render(); } catch (e) { toast(e.message); } },
   async delleg(d) { try { await db(`legal_pages?slug=eq.${d.a}`, { method: 'DELETE' }); await loadLegal(); toast('Page deleted'); S.stack.pop(); render(); } catch (e) { toast(e.message); } },
 };
+
+/* ---------- state ---------- */
+Object.assign(IC, {
+  film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4', power: 'M18.4 6.6a9 9 0 11-12.8 0M12 2v10', image: 'M3 3h18v18H3zM8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3M21 15l-5-5L5 21',
+  play: 'M6 4l14 8-14 8z', upload: 'M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12', target: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 18a6 6 0 100-12 6 6 0 000 12zM12 14a2 2 0 100-4 2 2 0 000 4', ext: 'M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3',
+});
+let S = { tab: 'dash', stack: [], inboxTab: 'clients', ls: '', lf: 'all', chat: [], prospects: [], services: [], keywords: [], lessons: [], integrations: [], allowed: [], activity: [], notifs: [], msgs: {}, chatUnread: false, lastSeenAt: '', prof: null, legal: {}, settings: {}, owner: false, uid: '', email: '', busy: false, searching: false, lang: localStorage.getItem('nexa.lang') || 'hi-IN',
+  status: null, configured: {}, running: false, runBusy: false, todayOut: [], posts: [], icon: '', users: null, blocked: '', svcErr: false, newTgt: 20, mastoTok: false,
+  cp: { files: [], note: '', plats: [], post: null, drafts: null, results: null, step: 'pick', busy: '' } };
+const connOf = (p) => S.integrations.find((i) => i.platform === p);
+const isConn = (p) => connOf(p)?.status === 'connected';
+const activeSvc = () => S.services.filter((s) => s.active);
+const tgtTotal = () => activeSvc().reduce((a, s) => a + (s.daily_target || 0), 0);
+const dayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
+const PL = { bluesky: 'Bluesky', mastodon: 'Mastodon', gmail: 'Gmail', threads: 'Threads', youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', x: 'X', telegram: 'Telegram', discord: 'Discord', whatsapp: 'WhatsApp Channel' };
+const STUDIO_PL = ['youtube', 'instagram', 'facebook', 'threads', 'x', 'telegram', 'discord', 'whatsapp'];
+const NEEDS_KEY = { gmail: 'google', youtube: 'google', instagram: 'meta', facebook: 'meta', threads: 'threads', x: 'x' };
+const keyReady = (p) => !NEEDS_KEY[p] || !S.status || !!S.configured[NEEDS_KEY[p]];
+const STATUS = { new: 'New', messaged: 'Messaged', replied: 'Replied', no_reply: 'No reply', interested: 'Interested', not_interested: 'Not interested', skipped: 'Skipped' };
+const STATUS_INTEREST = { interested: 'Interested', not_interested: 'Not Interested', no_reply: 'No Reply Yet', messaged: 'No Reply Yet', replied: 'Undecided', new: 'Unclassified', skipped: 'Irrelevant' };
+const stOf = (p) => p.status || (p.stage === 'Skipped' ? 'skipped' : 'new');
+const isInterested = (p) => stOf(p) === 'interested' || p.interest === 'Interested';
+
+async function loadAll() {
+  const q = (p) => db(p).catch((e) => { toast(e.message); return null; });
+  const quiet = (p) => db(p).catch(() => null);
+  const [prof, set, kw, les, int, pr, ch, act, nt, out, sv, icon] = await Promise.all([
+    q(`profiles?id=eq.${S.uid}&select=*`), q(`settings?user_id=eq.${S.uid}&select=*`), q('keywords?select=*&order=created_at.asc'), q('lessons?select=*&active=eq.true&order=created_at.asc'),
+    q('integrations?select=*'), q('prospects?select=*&order=last_activity.desc&limit=500'), q('chat_messages?select=role,content,created_at&order=created_at.desc&limit=60'), quiet('activity_log?select=*&order=created_at.desc&limit=6'),
+    q('notifications?select=*&order=created_at.desc&limit=50'),
+    quiet(`messages?select=prospect_id,service,kind&direction=eq.out&created_at=gte.${dayStart()}`),
+    db('services?select=*&order=created_at.asc').then((r) => { S.svcErr = false; return r; }).catch(() => { S.svcErr = true; return null; }),
+    quiet('app_config?key=eq.ai_icon&select=value'),
+  ]);
+  if (prof) { S.blocked = !prof[0] ? 'This account is not allowed on NEXA.' : prof[0].blocked ? 'Your access has been paused by the owner.' : ''; if (prof[0]) S.owner = !!prof[0].is_owner; }
+  if (set?.[0]) S.settings = set[0];
+  if (kw) S.keywords = kw; if (les) S.lessons = les; if (int) S.integrations = int; if (pr) S.prospects = pr; if (act) S.activity = act; if (nt) S.notifs = nt; if (sv) S.services = sv; if (out) S.todayOut = out;
+  if (ch) { S.chat = ch.reverse(); S.lastSeenAt = S.chat.length ? S.chat[S.chat.length - 1].created_at : ''; }
+  if (icon) { S.icon = icon[0]?.value?.data_url || ''; fabIcon(); }
+  if (S.owner) { const [al, po] = await Promise.all([q('allowed_emails?select=*&order=added_at.asc'), quiet('studio_posts?select=*&order=created_at.desc&limit=10')]); if (al) S.allowed = al; if (po) S.posts = po; }
+  await Promise.all([loadLegal(), loadStatus()]);
+}
+async function loadStatus() {
+  try { const r = await fn('status'); S.status = r.report || null; S.configured = r.configured || {}; S.running = !!r.running; S.lastTick = r.last_tick_at || null; if (typeof r.owner === 'boolean') S.owner = r.owner; }
+  catch (e) { S.status = null; const st = S.settings || {}; S.running = !!st.running && st.run_day === new Date().toLocaleDateString('en-CA', { timeZone: st.timezone || 'Asia/Kolkata' }); S.lastTick = st.last_tick_at || null; if (/paused|not allowed/i.test(e.message)) S.blocked = e.message; }
+}
+async function loadMsgs(id) { try { S.msgs[id] = await db(`messages?prospect_id=eq.${id}&select=*&order=created_at.asc`); } catch (e) { S.msgs[id] = S.msgs[id] || []; } }
+/* today's numbers: from the backend report, or worked out from the database if the backend is older */
+function rep() {
+  if (S.status) return S.status;
+  const P = S.prospects.filter((p) => stOf(p) !== 'skipped'), first = S.todayOut.filter((m) => m.kind === 'outreach'), since = dayStart(), two = new Date(Date.now() - 2 * 864e5).toISOString();
+  const contacted = new Set(first.map((m) => m.prospect_id)), nm = (p) => p.author_name || p.author_handle;
+  return {
+    first_messages_sent_today: first.length, replies_sent_today: S.todayOut.length - first.length,
+    targets: activeSvc().map((s) => ({ service: s.name, target: s.daily_target, done: first.filter((m) => m.service === s.name).length })),
+    replied_today: P.filter((p) => p.last_in_at && p.last_in_at >= since).map(nm), contacted_today_without_reply: P.filter((p) => contacted.has(p.id) && !(p.last_in_at && p.last_in_at >= since)).map(nm),
+    in_conversation_now: P.filter((p) => ['replied', 'interested'].includes(stOf(p)) && p.last_in_at && p.last_in_at >= two).map(nm), interested: P.filter(isInterested).map(nm),
+    needs_owner: P.filter((p) => p.owner_action).map(nm), new_leads_waiting: P.filter((p) => stOf(p) === 'new').length,
+    no_reply_total: P.filter((p) => stOf(p) === 'no_reply').length, not_interested_total: P.filter((p) => stOf(p) === 'not_interested').length,
+  };
+}
+
+/* ---------- shared bits ---------- */
+const INTERESTS = ['Interested', 'Undecided', 'Not Interested', 'No Reply Yet', 'Irrelevant', 'Unclassified'];
+const BADGE = { Interested: 'ok', interested: 'ok', connected: 'ok', Owner: 'ok', Posted: 'ok', Replied: 'demo', replied: 'demo', Running: 'ok', error: 'warn', Error: 'warn', Blocked: 'warn', Failed: 'warn' };
+const badge = (t, cls) => `<span class="badge ${cls ?? BADGE[t] ?? ''}">${esc(t)}</span>`;
+const toggle = (k, on) => `<button class="tg ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" data-act="tg" data-k="${k}"></button>`;
+const tick = (s = 13) => `<span class="tick">${ic('check', s)}</span>`;
+const bar = (v, t) => `<div class="bar ${t && v >= t ? 'done' : ''}"><i style="width:${t ? Math.min(100, Math.round((v / t) * 100)) : 0}%"></i></div>`;
+const setupNote = '<div class="card"><p class="sm"><b>One setup step left.</b> Run the database setup file from the setup guide, then reload.</p></div>';
+const stBadge = (p) => { const s = stOf(p); return badge(STATUS[s] || s, s === 'interested' ? 'ok' : s === 'replied' ? 'demo' : ''); };
+const sec = (t, extra = '') => `<div class="sec"><h2>${t}</h2>${extra}</div>`;
+const fabImg = () => S.icon || ROBOT_SRC;
+
+/* ---------- dashboard ---------- */
+function dashView() {
+  if (S.blocked) return blockedView();
+  const R = rep(), tot = tgtTotal(), sent = R.first_messages_sent_today || 0, done = tot > 0 && sent >= tot;
+  const T = (R.targets && R.targets.length ? R.targets : activeSvc().map((s) => ({ service: s.name, target: s.daily_target, done: 0 })));
+  const run = S.running, rb = S.runBusy;
+  const runCard = `<div class="card"><div class="runc"><div class="grow"><div class="st"><i class="live ${run ? '' : 'off'}"></i>${run ? 'Outreach is running' : 'Outreach is stopped'}</div>
+    <p class="mu sm" style="margin-top:4px">${run ? `NEXA is finding clients and replying every few minutes.${S.lastTick ? ' Last run ' + ago(S.lastTick) + '.' : ''}` : 'Nothing is sent until you press Start. Press Start again each day.'}</p></div></div>
+    <button class="btn w big ${run ? 'stop' : 'go'}" style="margin-top:12px" data-act="run" ${rb ? 'disabled' : ''}>${ic('power', 20)} ${rb ? 'Please wait…' : run ? 'Stop' : 'Start'}</button></div>`;
+  const sub = (n, l, act, v) => `<div data-act="${act}" data-v="${v || ''}"><b>${n}</b><span>${l}</span></div>`;
+  const today = `<div class="card"><div class="row"><div class="grow"><div class="mu sm">Today's Outreach</div><div class="big">${sent}<span class="mu"> / ${tot}</span></div><div class="mu xs">first messages sent today${R.replies_sent_today ? ` · ${R.replies_sent_today} replies sent` : ''}</div></div>${done ? tick(20) : ''}</div>${bar(sent, tot)}
+    <div class="sub3">${sub((R.replied_today || []).length, 'Replied', 'golf', 'replied')}${sub((R.contacted_today_without_reply || []).length, 'Awaiting reply', 'golf', 'messaged')}${sub((R.interested || []).length, 'Interested', 'golf', 'interested')}</div></div>`;
+  const tg = `${sec('Targets', '<button class="link" data-act="push" data-p="outreach">Outreach Settings</button>')}<div class="card list">${T.map((s) => { const d = s.target > 0 && s.done >= s.target; return `<div><div class="row"><span class="grow b">${esc(s.service)}</span><span class="sm ${d ? '' : 'mu'}">${s.done} / ${s.target}</span>${d ? tick() : ''}</div>${bar(s.done, s.target)}</div>`; }).join('') || '<p class="mu sm">No services yet. Add the work you offer in Outreach Settings.</p>'}
+    ${T.length ? `<div class="row" style="border-top:1px solid var(--bd);padding-top:10px"><span class="grow b">Total</span><span class="sm">${sent} / ${tot}</span>${done ? tick() : ''}</div>` : ''}</div>
+    <button class="btn w" style="margin-top:10px" data-act="push" data-p="outreach">${ic('sliders', 18)} Outreach Settings</button>`;
+  const st = (l, v, sl, act, val) => `<div class="card stat tap" data-act="${act}" data-v="${val || ''}"><div class="mu sm">${l}</div><div class="v">${v}</div><div class="mu xs">${sl}</div></div>`;
+  const postsToday = S.posts.filter((p) => (p.published_at || '') >= dayStart()).length;
+  const stats = `<div class="grid s" style="margin-top:14px">${st('Active conversations', (R.in_conversation_now || []).length, 'replied in the last 2 days', 'golf', 'replied')}${st('Need you', (R.needs_owner || []).length, 'waiting for your decision', 'goinbox')}${st('New leads', R.new_leads_waiting || 0, 'found, not messaged yet', 'golf', 'new')}${S.owner ? st('Posts today', postsToday, 'published from Studio', 'tab', 'studio') : st('No reply', R.no_reply_total || 0, 'cleaned up after ' + (S.settings.no_reply_days || 5) + ' days', 'golf', 'no_reply')}</div>`;
+  const plats = ['bluesky', 'mastodon', 'gmail', 'threads', ...(S.owner ? ['youtube', 'instagram', 'facebook', 'x', 'telegram', 'discord'] : [])];
+  const pst = (p) => { const c = connOf(p); return c?.status === 'connected' ? badge(PL[p], 'ok') : c?.status === 'error' ? badge(PL[p] + ': error', 'warn') : badge(PL[p] + (keyReady(p) ? '' : ': not set up'), ''); };
+  const platCard = `${sec('Platforms', '<button class="link" data-act="push" data-p="settings">Manage</button>')}<div class="card tap" data-act="push" data-p="settings"><div class="plats">${plats.map(pst).join('')}</div><p class="mu xs" style="margin-top:8px">Bright = connected. Grey = not connected yet.</p></div>`;
+  const actv = S.activity.length ? `${sec('Recent activity')}<div class="card">${S.activity.slice(0, 4).map((a) => `<div class="sm" style="padding:4px 0">${esc(a.detail)} <span class="mu xs">· ${ago(a.created_at)}</span></div>`).join('')}</div>` : '';
+  return `<div>${S.svcErr ? setupNote : ''}${runCard}<div style="height:12px"></div>${today}${tg}${stats}${platCard}${actv}</div>`;
+}
+function blockedView() { return `<div class="paused"><div class="empty"><div class="ico">${ic('shield')}</div><p class="b" style="color:var(--tx)">${esc(S.blocked)}</p><p class="sm">Contact ${OWNER_MAIL} if you think this is a mistake.</p></div><button class="btn w" data-act="logout">${ic('logout', 16)} Sign out</button></div>`; }
+
+/* ---------- outreach settings: services, targets, keywords, limits ---------- */
+const PRESETS = [10, 20, 50, 100, 300];
+const num = (k, l, v, max = 500, hint = '') => `<div class="row"><span class="grow">${l}${hint ? `<br><span class="mu xs">${hint}</span>` : ''}</span><input type="number" min="0" max="${max}" style="width:84px" value="${v ?? 0}" data-act="setnum" data-k="${k}" data-max="${max}"></div>`;
+function outreachView() {
+  const R = rep(), tot = tgtTotal(), sent = R.first_messages_sent_today || 0, s = S.settings;
+  const doneOf = (name) => (R.targets || []).find((t) => t.service === name)?.done || 0;
+  const card = (sv) => { const n = doneOf(sv.name), d = n >= sv.daily_target && sv.daily_target > 0, kws = S.keywords.filter((k) => k.service === sv.name);
+    return `<div class="card col"><div class="row"><span class="grow b" style="font-size:16px">${esc(sv.name)}</span>${d ? tick() : ''}${toggle('sv:' + sv.id, sv.active)}</div>
+    <div><div class="row"><span class="mu sm grow">Sent today</span><span class="sm">${n} / ${sv.daily_target}</span></div>${bar(n, sv.daily_target)}${d ? '<p class="sm" style="margin-top:6px">Target reached. No more first messages for this service today.</p>' : ''}</div>
+    <div><div class="mu sm" style="margin-bottom:6px">Daily target (also the limit)</div><div class="chips">${PRESETS.map((p) => `<button class="chip ${sv.daily_target === p ? 'sel' : ''}" data-act="settgt" data-id="${sv.id}" data-v="${p}">${p}</button>`).join('')}<input type="number" min="0" max="1000" class="tin" value="${PRESETS.includes(sv.daily_target) ? '' : sv.daily_target}" placeholder="Custom" data-act="custgt" data-id="${sv.id}"></div></div>
+    <div><div class="mu sm" style="margin-bottom:6px">Keywords NEXA searches</div>${kws.length ? `<div class="chips">${kws.map((k) => `<span class="chip ${k.source === 'manual' ? 'man' : ''}">${esc(k.text)}<button class="cx" data-act="delkw" data-id="${k.id}" aria-label="Remove keyword">×</button></span>`).join('')}</div>` : '<p class="mu sm">No keywords yet. Tap "Write keywords".</p>'}<div class="row" style="margin-top:8px"><input id="kwin-${sv.id}" placeholder="Add your own keyword"><button class="ib" data-act="addkw" data-id="${sv.id}" aria-label="Add keyword">${ic('plus', 20)}</button></div></div>
+    <div class="row wrap"><button class="btn sm" data-act="genkw" data-id="${sv.id}">Write keywords</button><button class="btn sm danger" data-act="delsv" data-id="${sv.id}">Delete</button></div></div>`; };
+  return `<div>${S.svcErr ? setupNote : ''}
+  <div class="card"><div class="row"><div class="grow"><div class="mu sm">Total daily target</div><div class="big">${tot}</div></div><div class="grow" style="text-align:right"><div class="mu sm">Sent today</div><div class="big">${sent}</div></div>${tot > 0 && sent >= tot ? tick(20) : ''}</div>${bar(sent, tot)}<p class="mu xs" style="margin-top:8px">The target is also the limit. NEXA never sends more first messages than this in a day.</p></div>
+  ${sec('Add a service')}<div class="card col"><input id="sv-n" placeholder="e.g. Video Editing, Logo Design, Social Media Management, Colour Grading"><div class="mu sm">Daily target</div><div class="chips">${PRESETS.map((p) => `<button class="chip ${S.newTgt === p ? 'sel' : ''}" data-act="newtgt" data-v="${p}">${p}</button>`).join('')}</div><button class="btn p" data-act="addsv">${ic('plus', 16)} Add service</button></div>
+  ${sec('Your services')}<div class="list">${S.services.map(card).join('') || '<div class="empty"><p>No services yet.</p><p class="sm">Add the work you offer. NEXA writes the keywords and finds clients for each service.</p></div>'}</div>
+  ${sec('Limits')}<div class="card col">${num('email_daily_limit', 'Emails per day (max)', s.email_daily_limit)}${num('dm_daily_limit', 'DMs per day (max)', s.dm_daily_limit)}${num('no_reply_days', 'Mark "No reply" after (days)', s.no_reply_days ?? 5, 30, 'Clients who never reply are moved out of active work.')}</div></div>`;
+}
+
+/* ---------- leads + clients ---------- */
+const chan = (p) => (p.contact_channel === 'email' ? 'Email ' + (p.contact_email || '') : p.contact_channel === 'dm' ? PL[p.platform] + ' DM' : p.contact_channel === 'whatsapp' ? 'WhatsApp ' + (p.contact_phone || '') + ' (saved only)' : p.contact_channel === 'telegram' ? 'Telegram ' + (p.contact_telegram || '') + ' (saved only)' : p.contact_email ? 'Email ' + p.contact_email : (PL[p.platform] || p.platform) + ' DM');
+function pCard(p) {
+  const txt = p.summary || p.post_text || '';
+  return `<div class="card tap" data-act="client" data-id="${p.id}"><div class="row"><div class="grow"><div class="b">${esc(p.author_name || p.author_handle)}</div><div class="mu sm">@${esc(p.author_handle)} · ${esc(PL[p.platform] || p.platform)}${p.service ? ' · ' + esc(p.service) : ''}</div></div>${stBadge(p)}</div>
+  <p class="sm" style="margin:8px 0 4px">${esc(txt.slice(0, 140))}${txt.length > 140 ? '…' : ''}</p>
+  <div class="row wrap mu xs"><span>${esc(chan(p))}</span>${p.relevance != null ? `<span>Match ${p.relevance}%</span>` : ''}<span>${ago(p.last_activity || p.found_at)}</span>${p.ai_enabled === false ? '<span>AI off</span>' : ''}</div>${p.owner_action ? `<p class="sm" style="margin-top:6px"><b>Needs you:</b> ${esc(p.owner_action.text || '')}</p>` : ''}</div>`;
+}
+const LF = [['all', 'All'], ['new', 'New'], ['messaged', 'Messaged'], ['replied', 'Replied'], ['no_reply', 'No reply'], ['interested', 'Interested'], ['not_interested', 'Not interested']];
+function leadsView() {
+  if (S.blocked) return blockedView();
+  const base = S.prospects.filter((p) => stOf(p) !== 'skipped' && (!S.ls || p.service === S.ls));
+  const cnt = (k) => (k === 'all' ? base.length : k === 'interested' ? base.filter(isInterested).length : base.filter((p) => stOf(p) === k).length);
+  const l = S.lf === 'all' ? base : S.lf === 'interested' ? base.filter(isInterested) : base.filter((p) => stOf(p) === S.lf);
+  const empty = { all: 'No leads yet. Add a service in Outreach Settings, connect Bluesky or Mastodon, then press Search now or Start.', new: 'No new leads waiting.', messaged: 'Nobody is waiting for a reply.', replied: 'No replies yet.', no_reply: 'Nobody here.', interested: 'No interested clients yet. A client comes here only when they talk about price, payment or starting the work.', not_interested: 'Nobody here.' }[S.lf];
+  return `<div><button class="btn p w" data-act="search" ${S.searching ? 'disabled' : ''}>${ic('search', 18)} ${S.searching ? 'Searching…' : 'Search now'}</button>
+  <p class="mu xs" style="margin:8px 0 0">Search only finds people. Messages go out only while outreach is running (Start on the Dashboard).</p>
+  <div class="tabs" style="margin-top:14px">${LF.map(([k, t]) => `<button class="${S.lf === k ? 'on' : ''}" data-act="lf" data-v="${k}">${t} ${cnt(k)}</button>`).join('')}</div>
+  ${S.services.length ? `<div class="fld"><select data-act="ls" aria-label="Service"><option value="">All services</option>${S.services.map((s) => `<option ${S.ls === s.name ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>` : ''}
+  <div class="list" style="margin-top:12px">${l.map(pCard).join('') || `<div class="empty"><p>${empty}</p></div>`}</div></div>`;
+}
+function clientPage(id) {
+  const p = S.prospects.find((x) => x.id === id); if (!p) return ['Client', '<p class="mu">Not found.</p>'];
+  const m = S.msgs[id], hist = (m || []).map((x) => x.direction === 'system' ? `<div class="bubble ow" style="margin-bottom:6px">${esc(x.body)}<div class="who">Your instruction · ${ago(x.created_at)}</div></div>` : `<div class="bubble ${x.direction === 'in' ? '' : 'nx'}" style="margin-bottom:6px">${esc(x.body)}<div class="who">${x.direction === 'in' ? 'Client' : 'NEXA'}${x.channel ? ' · ' + esc(x.channel) : ''} · ${ago(x.created_at)}${x.status === 'failed' || x.error ? ' · <span class="bad">not delivered</span>' : ''}</div></div>`).join('');
+  const mem = p.memory || {}, notes = Array.isArray(mem.notes) ? mem.notes : [], other = Object.entries(mem).filter(([k, v]) => k !== 'notes' && v != null && v !== '' && typeof v !== 'object');
+  const s = stOf(p), kv = (k, v) => (v ? `<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>` : '');
+  return [p.author_name || p.author_handle, `<div class="col">
+  <div class="card"><div class="row"><div class="grow"><div class="mu sm">@${esc(p.author_handle)} · ${esc(PL[p.platform] || p.platform)}</div></div>${stBadge(p)}</div>${p.owner_action ? `<div class="banner" style="margin-top:10px"><b>Needs you:</b> ${esc(p.owner_action.text || '')}</div>` : ''}${p.last_error ? `<p class="sm bad" style="margin-top:8px">Last problem: ${esc(p.last_error)}</p>` : ''}</div>
+  <div class="card col"><div class="row"><span class="grow">NEXA talks to this client<br><span class="mu xs">${p.ai_enabled === false ? 'AI is off. You handle this client yourself.' : 'Turn off to handle this client yourself.'}</span></span>${toggle('pai:' + id, p.ai_enabled !== false)}</div>
+  <div class="fld"><label>Status</label><select data-act="setst" data-id="${id}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === s ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
+  <div class="card"><h3 style="margin-bottom:6px">Details</h3><p class="sm">${esc(p.summary || 'No summary yet.')}</p>
+  ${kv('Service', p.service)}${kv('Found on', PL[p.platform] || p.platform)}${kv('Contact by', chan(p))}${kv('Email', p.contact_email)}${kv('Phone / WhatsApp', p.contact_phone)}${kv('Telegram', p.contact_telegram)}${kv('Found', p.found_at && ago(p.found_at))}${kv('First message', p.first_contact_at && ago(p.first_contact_at))}${kv('Last reply from client', p.last_in_at && ago(p.last_in_at))}
+  ${p.post_url ? `<a class="btn sm" style="margin-top:10px" href="${esc(p.post_url)}" target="_blank" rel="noopener">${ic('link', 16)} Open original post</a>` : ''}</div>
+  <div class="card"><h3 style="margin-bottom:6px">What NEXA remembers</h3>${notes.length || other.length ? notes.map((n) => `<div class="memo">${esc(n)}</div>`).join('') + other.map(([k, v]) => `<div class="memo"><span class="mu">${esc(k.replace(/_/g, ' '))}:</span> ${esc(v)}</div>`).join('') : '<p class="mu sm">Nothing yet. NEXA notes budget, deadline and needs from the conversation.</p>'}${(p.requirements || []).length ? `<div class="chips" style="margin-top:8px">${p.requirements.map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>` : ''}</div>
+  <div class="card"><h3 style="margin-bottom:6px">Original post</h3><div class="quote" style="white-space:pre-wrap">${esc(p.post_text)}</div></div>
+  <div class="card"><h3 style="margin-bottom:8px">Conversation</h3>${m === undefined ? '<p class="mu sm">Loading…</p>' : hist || '<p class="mu sm">No messages yet.</p>'}</div>
+  <div class="card col"><h3>Tell NEXA what to do with this client</h3><textarea id="ci-t" placeholder="e.g. Tell him the price is ₹4000. Or: ask for the deadline."></textarea><div class="row wrap"><button class="btn p" data-act="instruct" data-id="${id}">Send instruction</button><button class="btn" data-act="askai" data-id="${id}">Ask NEXA</button></div><p class="mu xs">NEXA follows your instruction for this client only, and never decides a price itself.</p></div></div>`];
+}
+
+/* ---------- settings ---------- */
+function connRow(p, body) { const c = connOf(p); return `<div class="col" style="padding:10px 0;border-top:1px solid var(--bd)"><div class="row"><span class="grow b">${PL[p]}${c?.account_label && c.status === 'connected' ? ` <span class="mu sm" style="font-weight:400">${esc(c.account_label)}</span>` : ''}</span>${c?.status === 'connected' ? badge('connected') : c?.status === 'error' ? badge('Error') : !keyReady(p) ? badge('Not set up yet') : badge('Not connected')}</div>${c?.status === 'error' && c.last_error ? `<p class="sm bad">${esc(c.last_error)}</p>` : ''}${body}</div>`; }
+const discBtn = (p) => `<button class="btn sm danger" data-act="disc" data-p="${p}" style="align-self:flex-start">Disconnect</button>`;
+const oauthBtn = (prov, label, p) => (keyReady(p) ? `<button class="btn sm p" data-act="oauth" data-v="${prov}" style="align-self:flex-start">${ic('link', 16)} ${label}</button>` : '<p class="mu xs">The owner has to add this app\'s keys on the server first (see setup guide).</p>');
+function settingsView() {
+  if (S.blocked) return blockedView();
+  const s = S.settings, card = (t, body) => `${sec(t)}<div class="card col">${body}</div>`;
+  const bsc = isConn('bluesky'), mc = isConn('mastodon');
+  const outreach = `<p class="mu xs">NEXA finds leads and sends messages from these accounts. WhatsApp and Telegram numbers found in posts are only saved in Leads, never messaged automatically.</p>
+    ${connRow('bluesky', bsc ? discBtn('bluesky') : `<div class="fld"><input id="bs-h" placeholder="Handle, e.g. name.bsky.social" autocapitalize="none" autocomplete="off"></div><div class="fld"><input id="bs-p" type="password" placeholder="App password" autocomplete="off"></div><p class="mu xs">Bluesky > Settings > Privacy and security > App passwords. Tick "Allow access to direct messages".</p><button class="btn sm p" data-act="bsconn" style="align-self:flex-start">Connect Bluesky</button>`)}
+    ${connRow('mastodon', mc ? discBtn('mastodon') : `<div class="fld"><input id="ms-i" placeholder="Your server, e.g. mastodon.social" autocapitalize="none" autocomplete="off" value="${esc(S.mastoHost || '')}"></div>${S.mastoTok ? `<div class="fld"><input id="ms-t" type="password" placeholder="Access token" autocomplete="off"></div><p class="mu xs">Mastodon > Preferences > Development > New application (read + write), then copy "Your access token".</p><div class="row wrap"><button class="btn sm p" data-act="mstok">Connect with token</button><button class="link" data-act="mstogg">Use sign-in instead</button></div>` : `<div class="row wrap"><button class="btn sm p" data-act="msoauth">${ic('link', 16)} Connect Mastodon</button><button class="link" data-act="mstogg">Use an access token instead</button></div>`}`)}
+    ${connRow('gmail', isConn('gmail') ? discBtn('gmail') : oauthBtn('gmail', 'Connect Gmail', 'gmail'))}
+    ${connRow('threads', isConn('threads') ? discBtn('threads') : oauthBtn('threads', 'Connect Threads', 'threads'))}`;
+  const studio = S.owner ? card('Studio accounts (only you)', `<p class="mu xs">Used only for posting from Jangid Cuts Studio.</p>
+    ${connRow('youtube', isConn('youtube') ? discBtn('youtube') : oauthBtn('youtube', 'Connect YouTube', 'youtube'))}
+    ${connRow('instagram', isConn('instagram') ? discBtn('instagram') : oauthBtn('meta', 'Connect Instagram + Facebook', 'instagram'))}
+    ${connRow('facebook', isConn('facebook') ? discBtn('facebook') : '<p class="mu xs">Connects together with Instagram (Facebook Page).</p>')}
+    ${connRow('x', isConn('x') ? discBtn('x') : oauthBtn('x', 'Connect X', 'x'))}
+    ${connRow('telegram', isConn('telegram') ? discBtn('telegram') : `<div class="fld"><input id="tg-b" type="password" placeholder="Bot token from @BotFather" autocomplete="off"></div><div class="fld"><input id="tg-c" placeholder="Channel, e.g. @jangidcuts or -100…" autocapitalize="none" autocomplete="off"></div><p class="mu xs">Add the bot to your channel as an admin first.</p><button class="btn sm p" data-act="tgconn" style="align-self:flex-start">Connect Telegram</button>`)}
+    ${connRow('discord', isConn('discord') ? discBtn('discord') : `<div class="fld"><input id="dc-w" type="password" placeholder="Discord webhook URL" autocomplete="off"></div><p class="mu xs">Discord channel > Edit channel > Integrations > Webhooks > Copy URL.</p><button class="btn sm p" data-act="dcconn" style="align-self:flex-start">Connect Discord</button>`)}
+    <div class="col" style="padding:10px 0;border-top:1px solid var(--bd)"><div class="row"><span class="grow b">WhatsApp Channel</span>${badge('Manual')}</div><p class="mu xs">WhatsApp has no posting API for channels. Studio writes the caption and you copy it.</p></div>`) : '';
+  return `<div>
+  ${card('Account', `<div class="row"><span class="grow">${esc(S.email)}</span>${S.owner ? badge('Owner') : ''}</div><div class="row wrap"><button class="btn sm" data-act="profile">Profile and password</button><button class="btn sm" data-act="logout">${ic('logout', 16)} Sign out</button></div>`)}
+  ${card('Outreach accounts', outreach)}
+  ${studio}
+  ${card('About you', `<div class="fld"><label>Name used in messages</label><input id="st-n" value="${esc(s.sender_name || '')}" placeholder="e.g. Prashant"></div><div class="fld"><label>Portfolio link</label><input id="st-pf" value="${esc(s.portfolio || '')}" placeholder="https://…" autocapitalize="none"></div><div class="fld"><label>Your business</label><textarea id="biz" placeholder="What you do, your style, and what kind of clients you want…">${esc(s.business_info || '')}</textarea></div><button class="btn sm p" data-act="savedet" style="align-self:flex-start">Save</button>`)}
+  ${card('Switches', `<div class="row"><span class="grow">AI replies to clients<br><span class="mu xs">Off = NEXA only sends first messages</span></span>${toggle('s:ai_replies', s.ai_replies)}</div><div class="row"><span class="grow">Contact each person only once</span>${toggle('s:one_contact_per_person', s.one_contact_per_person)}</div>`)}
+  ${card('Pricing rule', '<p class="sm">NEXA never states a price on its own. When a client talks about price, payment or starting, the client moves to Interested and NEXA asks you first, then says exactly what you tell it.</p>')}
+  ${card('What NEXA has learned', `${S.lessons.map((l) => `<div class="row"><span class="grow sm">${l.tag && l.tag !== 'general' ? `<span class="mu xs">${esc(l.tag)} · </span>` : ''}${esc(l.text)}</span><button class="ib" data-act="dell" data-id="${l.id}" aria-label="Forget">${ic('x', 18)}</button></div>`).join('') || '<p class="mu sm">Whatever you teach NEXA in chat is saved here and used every time.</p>'}`)}
+  </div>`;
+}
+
+/* ---------- studio (owner only) ---------- */
+const capText = (d) => [d?.title, d?.caption, (d?.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' ')].filter(Boolean).join('\n\n');
+const resLine = (p, r, post) => `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.status === 'posted' ? `<span class="okc">Posted</span>${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}` : r.status === 'manual' ? `Copy and post it yourself <button class="link" data-act="cpycap" data-id="${post.id}" data-p="${p}" style="padding:0 0 0 6px">Copy caption</button>` : `<span class="bad">${esc(r.error || 'Failed')}</span>`}</span></div>`;
+function studioView() {
+  if (!S.owner) return '';
+  const thumb = (p) => { const m = (p.media || [])[0]; return m ? (m.type === 'image' ? `<img class="hthumb" src="${esc(m.url)}" alt="" loading="lazy">` : `<span class="hthumb">${ic('play', 20)}</span>`) : `<span class="hthumb">${ic('file', 20)}</span>`; };
+  const stl = { published: ['Published', 'ok'], partial: ['Partly published', 'warn'], failed: ['Failed', 'warn'], publishing: ['Publishing', ''], ready: ['Draft', 'demo'], draft: ['Draft', 'demo'] };
+  const hist = S.posts.map((p) => { const [t, c] = stl[p.status] || [p.status, '']; const res = p.results || {};
+    return `<div class="card col"><div class="row" style="align-items:flex-start">${thumb(p)}<div class="grow"><div class="b sm">${esc((p.note || 'No note').slice(0, 80))}</div><div class="mu xs">${new Date(p.published_at || p.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${(p.platforms || []).map((x) => PL[x] || x).join(', ')}</div></div>${badge(t, c)}</div>
+    ${Object.keys(res).length ? `<div>${Object.entries(res).map(([k, r]) => resLine(k, r, p)).join('')}</div>` : ''}${['ready', 'draft'].includes(p.status) ? `<button class="btn sm" data-act="cpcont" data-id="${p.id}" style="align-self:flex-start">Continue this post</button>` : ''}</div>`; }).join('');
+  const chips = STUDIO_PL.map((p) => (p === 'whatsapp' ? badge(PL[p] + ' (manual)', 'demo') : isConn(p) ? badge(PL[p], 'ok') : badge(PL[p], ''))).join('');
+  return `<div><div class="card"><div class="studio-h">Jangid Cuts Studio</div><p class="mu sm" style="margin:4px 0 12px">Upload once. NEXA writes a different caption for every platform, you check it, then publish everywhere with one tap.</p><button class="btn p w big" data-act="create">${ic('plus', 20)} Create Post</button></div>
+  ${sec('Connected for posting', '<button class="link" data-act="push" data-p="settings">Manage</button>')}<div class="card"><div class="plats">${chips}</div></div>
+  ${sec('History', '<span class="mu xs">last 10 posts</span>')}<div class="list">${hist || '<div class="empty"><p>No posts yet.</p><p class="sm">Tap Create Post to publish your first one.</p></div>'}</div></div>`;
+}
+function createPage() {
+  const C = S.cp, busy = C.busy;
+  if (C.step === 'done') {
+    return ['Create Post', `<div class="col"><div class="card"><div class="b" style="margin-bottom:6px">Result</div>${Object.entries(C.results || {}).map(([k, r]) => resLine(k, r, C.post)).join('') || '<p class="mu sm">Nothing was published.</p>'}</div><button class="btn p w" data-act="cpnew">${ic('plus', 16)} New post</button><button class="btn w" data-act="pop">Back to Studio</button></div>`];
+  }
+  if (C.step === 'edit') {
+    const box = (p) => { const d = C.drafts[p] || {}; return `<div class="card col"><div class="row"><span class="grow b">${PL[p]}</span>${p === 'whatsapp' ? `<button class="btn sm" data-act="cpycapd" data-p="${p}">${ic('copy', 14)} Copy</button>` : ''}</div>
+      ${p === 'youtube' ? `<div class="fld"><label>Title</label><input data-dk="${p}:title" value="${esc(d.title || '')}" maxlength="100"></div>` : ''}<div class="fld"><label>${p === 'youtube' ? 'Description' : 'Caption'}</label><textarea data-dk="${p}:caption" style="min-height:120px">${esc(d.caption || '')}</textarea></div>
+      <div class="fld"><label>Hashtags</label><input data-dk="${p}:hashtags" value="${esc((d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' '))}" autocapitalize="none"></div></div>`; };
+    const n = C.plats.filter((p) => p !== 'whatsapp').length;
+    return ['Check and publish', `<div class="col"><p class="mu xs">${esc(C.noteAi || 'Captions and hashtags are written from NEXA\'s own knowledge. No live trend data is used.')}</p>${C.plats.map(box).join('')}
+    <div class="card col"><div class="b sm">Teach Studio (saved for every next post)</div><div class="row"><input id="cp-l" placeholder="e.g. Always add my Instagram handle at the end"><button class="ib" data-act="cplesson" aria-label="Save">${ic('plus', 20)}</button></div>${S.lessons.filter((l) => l.tag === 'studio').map((l) => `<div class="row"><span class="grow sm">${esc(l.text)}</span><button class="ib" data-act="dell" data-id="${l.id}" aria-label="Forget">${ic('x', 16)}</button></div>`).join('')}</div>
+    <div class="row"><button class="btn grow" data-act="cpredraft" ${busy ? 'disabled' : ''}>Rewrite</button><button class="btn p grow" data-act="cppub" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : n ? `Publish to ${n} platform${n > 1 ? 's' : ''}` : 'Save'}</button></div></div>`];
+  }
+  const th = C.files.map((f, i) => `<div class="th">${f.type.startsWith('image/') ? `<img src="${f.url}" alt="">` : `<video src="${f.url}" muted playsinline preload="metadata"></video><span class="vt">Video</span>`}<button class="rm" data-act="cprm" data-i="${i}" aria-label="Remove">${ic('x', 14)}</button></div>`).join('');
+  const chip = (p) => { const ok = p === 'whatsapp' || isConn(p); return `<button class="chip big ${C.plats.includes(p) ? 'sel' : ''}" data-act="cpplat" data-p="${p}" ${ok ? '' : 'disabled'}>${PL[p]}${ok ? '' : ' · not connected'}</button>`; };
+  return ['Create Post', `<div class="col"><div class="card col"><div class="b">Photos or video</div>${th ? `<div class="thumbs">${th}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}<input type="file" id="cp-f" accept="image/*,video/*" multiple hidden data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
+  <div class="card col"><div class="b">What is this post about?</div><textarea id="cp-n" data-act="cpnote" placeholder="e.g. Before/after colour grade for a wedding film. Mention that bookings are open.">${esc(C.note)}</textarea></div>
+  <div class="card col"><div class="b">Post on</div><div class="chips">${STUDIO_PL.map(chip).join('')}</div><p class="mu xs">Only connected platforms can be chosen. YouTube needs a video. Instagram needs a photo or video.</p></div>
+  <button class="btn p w big" data-act="cpdraft" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : 'Write captions with AI'}</button></div>`];
+}
+
+/* ---------- full-screen pages ---------- */
+const unreadN = () => S.notifs.filter((n) => !n.read).length;
+function adminPage() {
+  const U = S.users;
+  const users = U === null ? '<p class="mu sm">Loading…</p>' : U.map((u) => `<div class="col" style="padding:10px 0;border-top:1px solid var(--bd)"><div class="row"><span class="grow"><span class="b sm">${esc(u.name || u.email)}</span><br><span class="mu xs">${esc(u.email)} · ${u.joined ? (u.last_seen_at ? 'seen ' + ago(u.last_seen_at) : 'joined') : 'not signed up yet'}</span></span>${u.is_owner ? badge('Owner') : u.blocked ? badge('Blocked') : u.running ? badge('Running') : ''}</div>${u.is_owner ? '' : `<div class="row"><button class="btn sm ${u.blocked ? '' : 'danger'}" data-act="block" data-e="${esc(u.email)}" data-b="${u.blocked ? '0' : '1'}">${u.blocked ? 'Unblock' : 'Block'}</button><button class="btn sm" data-act="dela" data-e="${esc(u.email)}">${ic('trash', 14)} Remove access</button></div>`}</div>`).join('');
+  return ['Admin Panel', `<div class="col">
+  <div class="card col"><div class="b">Users</div><p class="mu xs">Only these emails can sign in. Blocked users cannot use NEXA and their outreach stops.</p>${users}
+  <div class="row" style="border-top:1px solid var(--bd);padding-top:10px"><input id="al-e" type="email" placeholder="Friend's email" autocapitalize="none"><button class="ib" data-act="adda" aria-label="Add">${ic('plus', 22)}</button></div><p class="mu xs">For Gmail connect, also add the friend as a Test user in Google Cloud while the Google app is in Testing.</p></div>
+  <div class="card col"><div class="b">AI button icon</div><div class="row"><img class="ico-prev" src="${esc(fabImg())}" alt=""><p class="mu xs grow">The round AI button every user sees. Square images look best.</p></div><input type="file" id="ic-f" accept="image/png,image/jpeg,image/webp" hidden data-act="icfile"><div class="row wrap"><button class="btn sm p" data-act="icpick">${ic('upload', 16)} Upload icon</button>${S.icon ? '<button class="btn sm" data-act="icreset">Use default robot</button>' : ''}</div></div>
+  <div class="card col"><div class="b">Pages</div><p class="mu xs">Edit the pages shown in the app. Changes go live immediately.</p>${legalPages().map((l) => `<div class="row tap" style="padding:8px 0;border-top:1px solid var(--bd);cursor:pointer" data-act="push" data-p="adminedit" data-a="${esc(l.slug)}"><span class="grow"><span class="b sm">${esc(l.title)}</span><br><span class="mu xs">/${esc(l.slug)} · ${l.updated_at ? 'updated ' + ago(l.updated_at) : 'default text'}</span></span>${ic('chev', 18)}</div>`).join('')}<button class="btn sm" data-act="newpage" style="align-self:flex-start">${ic('plus', 16)} Add page</button></div></div>`];
+}
+function pageHtml(pg) {
+  if (pg.p === 'inbox') {
+    const intr = S.prospects.filter(isInterested).sort((a, b) => !!b.owner_action - !!a.owner_action), t = S.inboxTab;
+    const seg = `<div class="tabs"><button class="${t === 'clients' ? 'on' : ''}" data-act="inbtab" data-v="clients">Interested Clients ${intr.length}</button><button class="${t === 'notifs' ? 'on' : ''}" data-act="inbtab" data-v="notifs">Notifications ${unreadN() || ''}</button></div>`;
+    const body = t === 'clients' ? `<p class="mu sm" style="margin-bottom:12px">Clients who talked about price, payment or starting the work. You can turn NEXA off for any of them and talk yourself.</p><div class="list">${intr.map(pCard).join('') || '<div class="empty"><p>No interested clients yet.</p><p class="sm">A client is listed here only when they talk about price, payment or starting.</p></div>'}</div>`
+      : `<div class="list">${S.notifs.map((n) => `<div class="card ${n.read ? '' : 'unread'} ${n.prospect_id ? 'tap' : ''}" ${n.prospect_id ? `data-act="client" data-id="${n.prospect_id}"` : ''}><div class="b">${esc(n.title)}</div><p class="sm mu">${esc(n.body || '')}</p><div class="xs mu" style="margin-top:4px">${ago(n.created_at)}</div></div>`).join('') || '<div class="empty"><p>No notifications.</p><p class="sm">You are told only when a client is interested or needs your decision.</p></div>'}</div>`;
+    return ['Inbox', `<div>${seg}<div style="margin-top:14px">${body}</div></div>`];
+  }
+  if (pg.p === 'profile') { const um = Auth.claims().user_metadata || {}, name = um.full_name || um.name || S.email.split('@')[0], has = !!S.prof && (S.prof.providers.includes('email') || S.prof.hasPw);
+    return ['Profile', `<div class="col"><div class="card" style="text-align:center"><div class="av big">${esc((name[0] || 'U').toUpperCase())}</div><h2 style="margin-top:10px">${esc(name)}</h2><p class="mu sm">${esc(S.email)}</p>${S.owner ? badge('Owner') : ''}</div>
+    <div class="card col"><h3>${S.prof ? (has ? 'Change password' : 'Create password') : 'Password'}</h3>${S.prof ? `${has ? '' : '<p class="mu sm">You signed in with Google. Create a password to also sign in with your email.</p>'}<div class="fld"><input id="pw1" type="password" placeholder="New password (min 8 characters)" autocomplete="new-password"></div><div class="fld"><input id="pw2" type="password" placeholder="Confirm password" autocomplete="new-password"></div><button class="btn p" data-act="setpw">${has ? 'Change password' : 'Create password'}</button>` : '<p class="mu sm">Loading…</p>'}</div>
+    <div class="card"><button class="btn w danger" data-act="logout">${ic('logout', 16)} Sign out</button></div></div>`]; }
+  if (pg.p === 'client') return clientPage(pg.a);
+  if (pg.p === 'settings') return ['Settings', settingsView()];
+  if (pg.p === 'outreach') return ['Outreach Settings', outreachView()];
+  if (pg.p === 'create') return S.owner ? createPage() : ['', ''];
+  if (pg.p === 'legal') { const l = legalPages().find((x) => x.slug === pg.a) || { title: 'Not found', body: '' }; return [l.title, `<div>${mdLite(l.body)}${l.updated_at ? `<p class="mu xs" style="margin-top:20px">Last updated ${new Date(l.updated_at).toLocaleDateString()}</p>` : ''}</div>`]; }
+  if (pg.p === 'admin') return S.owner ? adminPage() : ['', ''];
+  if (pg.p === 'adminedit' && S.owner) { const l = legalPages().find((x) => x.slug === pg.a) || { slug: pg.a, title: pg.a, body: '' }; return ['Edit page', `<div class="col"><div class="fld"><label>Title</label><input id="ae-t" value="${esc(l.title)}"></div><div class="fld"><label>Content (use "# " for headings and "- " for bullets)</label><textarea id="ae-b" style="min-height:48vh">${esc(l.body)}</textarea></div><div class="row wrap"><button class="btn p" data-act="saveleg" data-a="${esc(l.slug)}">Save</button>${LEGAL_DEFAULT[l.slug] ? `<button class="btn" data-act="resetleg" data-a="${esc(l.slug)}">Reset to default</button>` : `<button class="btn danger" data-act="delleg" data-a="${esc(l.slug)}">Delete page</button>`}</div></div>`]; }
+  return ['', '<p class="mu">Not available.</p>'];
+}
+/* re-rendering the same page keeps its scroll and skips the slide animation */
+function renderStack() {
+  const pg = S.stack[S.stack.length - 1], el = $('#stack');
+  fabShow();
+  if (!pg) { el.innerHTML = ''; return; }
+  const key = pg.p + ':' + (pg.a || ''), cur = el.firstElementChild, [title, body] = pageHtml(pg);
+  if (cur && cur.dataset.k === key) { const b = cur.querySelector('.body'), y = b.scrollTop; cur.querySelector('h1').textContent = title; b.innerHTML = `<div>${body}</div>`; b.scrollTop = y; return; }
+  el.innerHTML = `<div class="pg" data-k="${esc(key)}"><header><button class="ib" data-act="pop" aria-label="Back">${ic('back')}</button><h1>${esc(title)}</h1></header><div class="body"><div>${body}</div></div></div>`;
+}
+function push(p, a) {
+  S.stack.push({ p, a }); closeDrawer(); renderStack();
+  if (p === 'client') loadMsgs(a).then(() => { if (S.stack.at(-1)?.a === a) renderStack(); });
+  if (p === 'inbox') markRead();
+  if (p === 'admin') fn('admin_users').then((r) => { S.users = r.users || []; }).catch((e) => { S.users = []; toast(e.message); }).then(() => { if (S.stack.at(-1)?.p === 'admin') renderStack(); });
+  if (p === 'profile' && !S.prof) Auth.me().then((u) => { S.prof = { providers: u?.app_metadata?.providers || (u?.identities || []).map((i) => i.provider) || [], hasPw: !!u?.user_metadata?.has_password }; if (S.stack.at(-1)?.p === 'profile') renderStack(); });
+}
+function markRead() { if (S.inboxTab !== 'notifs') return; S.notifs.filter((n) => !n.read).forEach((n) => { n.read = true; db(`notifications?id=eq.${n.id}`, { method: 'PATCH', body: JSON.stringify({ read: true }) }).catch(() => {}); }); }
+
+/* ---------- shell ---------- */
+const tabsFor = () => (S.owner ? [['dash', 'Dashboard', 'home'], ['chat', 'AI Chat', 'msg2'], ['create', '', 'plus'], ['leads', 'Leads', 'userplus'], ['studio', 'Studio', 'film']] : [['dash', 'Dashboard', 'home'], ['chat', 'AI Chat', 'msg2'], ['leads', 'Leads', 'userplus'], ['settings', 'Settings', 'gear']]);
+function render(anim) {
+  if (!tabsFor().some(([k]) => k === S.tab) || S.tab === 'create') S.tab = 'dash';
+  S.stack = S.stack.filter((p) => S.owner || !['admin', 'adminedit', 'create'].includes(p.p));
+  const m = $('#main'), chat = S.tab === 'chat' && !S.blocked, y = m.scrollTop; m.classList.toggle('chatmode', chat);
+  m.innerHTML = `<div class="page-in${anim ? ' ani' : ''}">${S.blocked && S.tab !== 'dash' ? blockedView() : { dash: dashView, chat: chatView, leads: leadsView, settings: settingsView, studio: studioView }[S.tab]()}</div>`;
+  if (!anim) m.scrollTop = y;
+  $('#bnav').innerHTML = S.blocked ? '' : tabsFor().map(([k, l, i]) => k === 'create' ? `<button class="plus" data-act="create" aria-label="Create post"><span class="pl">${ic('plus')}</span></button>` : `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}">${ic(i)}<span>${l}</span>${k === 'chat' && S.chatUnread ? '<i class="dot" style="position:absolute;top:8px;margin-left:16px"></i>' : ''}</button>`).join('');
+  const alert = unreadN() || S.prospects.some((p) => p.owner_action);
+  $('#bell').innerHTML = ic('bell') + (alert ? '<i class="dot"></i>' : '');
+  const nm = Auth.claims().user_metadata || {}; $('#prof').innerHTML = `<span class="av">${esc(((nm.full_name || nm.name || S.email || 'U')[0] || 'U').toUpperCase())}</span>`;
+  if (chat) { const e = $('#cmsgs'); e.scrollTop = e.scrollHeight; }
+  renderStack(); fabShow();
+}
+const editing = () => { const a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
+function refresh() { if (!editing()) render(); }
+function openDrawer() {
+  const d = [['users', 'Interested Clients', 'inbox:clients'], ['sliders', 'Outreach Settings', 'p:outreach'], ['gear', 'Settings', 'p:settings'], ...(S.owner ? [['film', 'Studio', 'tab:studio'], ['edit', 'Admin Panel', 'p:admin']] : []), ['shield', 'Privacy Policy', 'p:legal:privacy'], ['file', 'Terms of Service', 'p:legal:terms']];
+  const dark = document.documentElement.dataset.theme !== 'light';
+  $('#drawer').innerHTML = `<div class="dh">${logoImg(20)}</div>${(S.blocked ? d.slice(-2) : d).map(([i, l, t]) => `<button class="mi" data-act="dgo" data-t="${t}">${ic(i)}<span>${l}</span></button>`).join('')}<button class="mi" data-act="theme" style="margin-top:auto">${ic(dark ? 'moon' : 'sun')}<span>Mode</span><span class="mu xs" style="margin-left:auto">${dark ? 'Dark' : 'Light'}</span></button><button class="mi" data-act="logout">${ic('logout')}<span>Sign out</span></button>`;
+  document.body.classList.add('dr');
+}
+const closeDrawer = () => document.body.classList.remove('dr');
+
+/* ---------- draggable AI button ---------- */
+function fabShow() { const f = $('#fab'); if (!f) return; const on = !$('#app').hidden && !S.blocked && S.tab !== 'chat' && !S.stack.length; f.hidden = !on; f.classList.toggle('unread', S.chatUnread); }
+function fabIcon() { const i = $('#fab img'); if (i && i.getAttribute('src') !== fabImg()) i.src = fabImg(); }
+function fabInit() {
+  const f = document.createElement('button'); f.id = 'fab'; f.hidden = true; f.setAttribute('aria-label', 'Chat with NEXA');
+  f.innerHTML = `<img src="${esc(fabImg())}" alt="" style="width:58px;height:58px;border-radius:50%;object-fit:cover;display:block;pointer-events:none">`; document.body.appendChild(f);
+  const W = 58, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const saved = (() => { try { return JSON.parse(localStorage.getItem('nexa.fab')); } catch (e) { return null; } })();
+  const place = (x, y) => { f.style.left = clamp(x, 8, innerWidth - W - 8) + 'px'; f.style.top = clamp(y, 70, innerHeight - W - 80) + 'px'; f.style.right = 'auto'; f.style.bottom = 'auto'; };
+  place(saved?.x ?? innerWidth - W - 14, saved?.y ?? innerHeight - 190);
+  addEventListener('resize', () => place(f.offsetLeft + W / 2 < innerWidth / 2 ? 14 : innerWidth - W - 14, f.offsetTop));
+  let sx, sy, ox, oy, drag = false, down = false;
+  f.addEventListener('pointerdown', (e) => { down = true; drag = false; sx = e.clientX; sy = e.clientY; ox = f.offsetLeft; oy = f.offsetTop; f.setPointerCapture(e.pointerId); });
+  f.addEventListener('pointermove', (e) => { if (!down) return; if (!drag && Math.hypot(e.clientX - sx, e.clientY - sy) > 6) { drag = true; f.classList.add('drag'); } if (drag) place(ox + e.clientX - sx, oy + e.clientY - sy); });
+  f.addEventListener('pointerup', () => { down = false; f.classList.remove('drag'); if (drag) { const x = f.offsetLeft + W / 2 < innerWidth / 2 ? 14 : innerWidth - W - 14; place(x, f.offsetTop); localStorage.setItem('nexa.fab', JSON.stringify({ x, y: f.offsetTop })); } else { S.tab = 'chat'; S.stack = []; S.chatUnread = false; render(true); } });
+}
+/* ---------- extra icons ---------- */
+Object.assign(IC, {
+  refresh: 'M23 4v6h-6M1 20v-6h6M3.5 9a9 9 0 0114.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0020.5 15',
+  up: 'M14 9V5a3 3 0 00-6 0v4H5a2 2 0 00-2 2l2 8h11a2 2 0 002-1.7l1-6A2 2 0 0018 9z',
+  down: 'M10 15v4a3 3 0 006 0v-4h3a2 2 0 002-2l-2-8H7a2 2 0 00-2 1.7l-1 6A2 2 0 006 15z',
+  share: 'M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7M16 6l-4-4-4 4M12 2v13',
+});
+
+/* ---------- copy helper ---------- */
+function fallbackCopy(t, done) {
+  const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(x);
+  x.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} x.remove(); done(ok);
+}
+function copyText(t) {
+  const done = (ok) => toast(ok ? 'Copied' : 'Press and hold the text to copy');
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(t).then(() => done(true), () => fallbackCopy(t, done));
+  fallbackCopy(t, done);
+}
+
+/* ---------- chat ---------- */
+function chatView() {
+  const last = S.chat.length - 1;
+  const msgs = S.chat.map((m, i) => {
+    if (m.role === 'user') return `<div class="cm u">${esc(m.content)}</div>`;
+    const on = (f) => (m.fb === f ? ' on' : '');
+    const bar = `<div class="acts">
+      <button data-act="copy" data-i="${i}" aria-label="Copy" title="Copy">${ic('copy', 16)}</button>
+      <button data-act="speak" data-i="${i}" aria-label="Listen" title="Listen">${ic('vol', 16)}</button>
+      ${i === last && !S.busy ? `<button data-act="regen" data-i="${i}" aria-label="Regenerate" title="Regenerate">${ic('refresh', 16)}</button>` : ''}
+      <button class="${on('up').trim()}" data-act="like" data-i="${i}" aria-label="Like" title="Like">${ic('up', 16)}</button>
+      <button class="${on('down').trim()}" data-act="dislike" data-i="${i}" aria-label="Dislike" title="Dislike">${ic('down', 16)}</button>
+      <button data-act="share" data-i="${i}" aria-label="Share" title="Share">${ic('share', 16)}</button></div>`;
+    return `<div class="cm a${m.err ? ' bad' : ''}"><div>${md(m.content)}</div>${bar}</div>`;
+  }).join('');
+  const empty = `<div class="empty"><div class="ico" style="width:auto;padding:0 16px;border-radius:14px">${logoImg(16)}</div><p>NEXA is ready.</p><p class="sm mu">Ask about your clients, your leads, or what to post next. You can write in English, Hindi or Hinglish.</p></div>`;
+  return `<div class="chatwrap"><div class="cmsgs" id="cmsgs">${msgs || empty}${S.busy ? '<div class="typing"><i></i><i></i><i></i></div>' : ''}</div>
+  <div class="cin"><button class="ib" data-act="lang" aria-label="Voice language" style="font-size:12px;font-weight:700">${S.lang === 'hi-IN' ? 'HI' : 'EN'}</button>
+  <button class="ib" id="micb" data-act="mic" aria-label="Speak">${ic('mic', 20)}</button>
+  <textarea id="ctext" rows="1" placeholder="Message NEXA…" aria-label="Message"></textarea>
+  <button class="ib p" data-act="send" aria-label="Send">${ic('send', 20)}</button></div></div>`;
+}
+function paintChat() {
+  const w = $('.chatwrap'); if (!w) return;
+  const keep = $('#ctext')?.value || '';
+  w.outerHTML = chatView();
+  $('#ctext').value = keep;
+  const e = $('#cmsgs'); if (e) e.scrollTop = e.scrollHeight;
+}
+async function send(text, regen) {
+  text = (text || '').trim(); if (!text || S.busy) return;
+  if (!regen) S.chat.push({ role: 'user', content: text });
+  S.busy = true; paintChat();
+  try { const r = await fn('chat', { text }); S.chat.push({ role: 'assistant', content: r.reply }); }
+  catch (e) { S.chat.push({ role: 'assistant', content: 'Something went wrong. Please try again in a moment.', err: true }); }
+  S.busy = false; paintChat(); loadAll().then(() => { if (S.tab !== 'chat') render(); });
+}
+
+/* ---------- studio: create post ---------- */
+const MAX_FILES = 10, MAX_BYTES = 50 * 1024 * 1024;
+function cpReset() { S.cp = { files: [], note: '', plats: [], post: null, drafts: {}, results: {}, step: 'pick', busy: '' }; }
+async function uploadFile(f) {
+  const tok = await Auth.token();
+  const name = f.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
+  const path = `${S.uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${name}`;
+  const r = await fetch(`${CFG.URL}/storage/v1/object/studio/${path}`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, apikey: CFG.KEY, 'Content-Type': f.file.type, 'x-upsert': 'false' }, body: f.file });
+  if (!r.ok) throw new Error('Upload failed. Try a smaller file.');
+  return { path, url: `${CFG.URL}/storage/v1/object/public/studio/${path}`, type: f.type.startsWith('video/') ? 'video' : 'image', mime: f.type, size: f.file.size };
+}
+const capOf = (post, p) => capText((post?.drafts || {})[p] || {});
+A.create = () => { if (!S.owner) return; cpReset(); push('create'); };
+A.cppick = () => $('#cp-f')?.click();
+A.cpfiles = (d, el) => {
+  const picked = [...el.files]; el.value = '';
+  for (const f of picked) {
+    if (S.cp.files.length >= MAX_FILES) { toast('Up to 10 files per post'); break; }
+    if (!/^(image|video)\//.test(f.type)) { toast(`${f.name} is not a photo or video`); continue; }
+    if (f.size > MAX_BYTES) { toast(`${f.name} is larger than 50 MB`); continue; }
+    S.cp.files.push({ file: f, url: URL.createObjectURL(f), type: f.type });
+  }
+  renderStack();
+};
+A.cprm = (d) => { const f = S.cp.files.splice(+d.i, 1)[0]; if (f) URL.revokeObjectURL(f.url); renderStack(); };
+A.cpplat = (d) => { const p = d.p, C = S.cp; C.plats = C.plats.includes(p) ? C.plats.filter((x) => x !== p) : [...C.plats, p]; renderStack(); };
+A.cpnote = (d, el) => { S.cp.note = el.value; };
+A.cpnew = () => { cpReset(); renderStack(); };
+A.cpcont = (d) => {
+  const p = S.posts.find((x) => x.id === d.id); if (!p) return toast('This post is no longer available');
+  S.cp = { files: [], note: p.note || '', plats: [...(p.platforms || [])], post: p, drafts: JSON.parse(JSON.stringify(p.drafts || {})), results: {}, step: 'edit', busy: '' };
+  push('create');
+};
+A.cpdraft = async () => {
+  const C = S.cp; C.note = ($('#cp-n')?.value ?? C.note ?? '').trim();
+  if (!C.plats.length) return toast('Pick at least one platform');
+  if (!C.note) return toast('Write what this post is about first');
+  if (C.plats.includes('youtube') && !C.files.some((f) => f.type.startsWith('video/')) && !(C.post?.media || []).some((m) => m.type === 'video')) return toast('YouTube needs a video');
+  if (C.plats.includes('instagram') && !C.files.length && !(C.post?.media || []).length) return toast('Instagram needs a photo or video');
+  C.busy = 'Writing captions…'; renderStack();
+  try {
+    if (!C.post) {
+      for (const f of C.files) if (!f.media) f.media = await uploadFile(f);
+      const rows = await db('studio_posts', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ user_id: S.uid, note: C.note, platforms: C.plats, media: C.files.map((f) => f.media), status: 'draft' }) });
+      C.post = rows[0];
+    } else {
+      await db(`studio_posts?id=eq.${C.post.id}`, { method: 'PATCH', body: JSON.stringify({ note: C.note, platforms: C.plats }) });
+      C.post.note = C.note; C.post.platforms = [...C.plats];
+    }
+    const r = await fn('studio_draft', { post_id: C.post.id });
+    C.drafts = r.drafts || {}; C.noteAi = r.note; C.step = 'edit';
+  } catch (e) { toast(needsBackend(e)); }
+  C.busy = ''; renderStack();
+};
+A.cpredraft = () => A.cpdraft();
+A.cpycap = (d) => { const p = S.posts.find((x) => x.id === d.id); copyText(capOf(p, d.p)); };
+A.cpycapd = (d) => copyText(capText(S.cp.drafts[d.p] || {}));
+A.cplesson = async () => {
+  const el = $('#cp-l'), v = (el?.value || '').trim(); if (!v) return toast('Write the lesson first');
+  try { await db('lessons', { method: 'POST', body: JSON.stringify({ user_id: S.uid, text: v.slice(0, 300), tag: 'studio' }) }); el.value = ''; await loadAll(); renderStack(); toast('Saved. NEXA will use this in every next post.'); }
+  catch (e) { toast(e.message); }
+};
+A.cppub = async () => {
+  const C = S.cp; if (!C.post || C.busy) return;
+  C.busy = 'Publishing…'; renderStack();
+  try {
+    const r = await fn('studio_publish', { post_id: C.post.id, drafts: C.drafts });
+    C.results = r.results || {}; C.step = 'done'; await loadAll();
+    toast('Done. See the results.');
+  } catch (e) { toast(needsBackend(e)); }
+  C.busy = ''; renderStack();
+};
+document.addEventListener('input', (e) => {
+  const t = e.target; if (t.matches?.('textarea[data-act="cpnote"]')) S.cp.note = t.value;
+});
+document.addEventListener('change', (e) => {
+  const el = e.target.closest?.('[data-dk]'); if (!el) return;
+  const [p, f] = el.dataset.dk.split(':'); const d = (S.cp.drafts[p] = S.cp.drafts[p] || {});
+  if (f === 'hashtags') d.hashtags = el.value.split(/[\s,]+/).map((s) => s.replace(/^#/, '')).filter(Boolean);
+  else d[f] = el.value;
+});
+
+/* ---------- app icon (owner) ---------- */
+A.icpick = () => $('#ic-f')?.click();
+A.icfile = async (d, el) => {
+  const f = el.files[0]; el.value = ''; if (!f) return;
+  if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return toast('Use a PNG, JPEG or WEBP image');
+  try {
+    const url = URL.createObjectURL(f), img = new Image(); img.src = url; await img.decode(); URL.revokeObjectURL(url);
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    const s = Math.min(img.width, img.height); x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
+    let data = ''; for (const [type, q] of [['image/webp', 0.85], ['image/webp', 0.6], ['image/jpeg', 0.8], ['image/jpeg', 0.5]]) { data = c.toDataURL(type, q); if (data.length <= 170000) break; }
+    if (data.length > 170000) return toast('This image is too detailed. Try a simpler one.');
+    await fn('set_app_icon', { data_url: data }); S.icon = data; fabIcon(); renderStack(); toast('Icon updated');
+  } catch (e) { toast(needsBackend(e)); }
+};
+A.icreset = async () => { try { await fn('set_app_icon', { data_url: null }); S.icon = ''; fabIcon(); renderStack(); toast('Default robot restored'); } catch (e) { toast(needsBackend(e)); } };
+
+/* ---------- chat actions ---------- */
+A.copy = (d) => copyText(S.chat[+d.i].content);
+A.regen = (d) => {
+  const i = +d.i; if (S.busy || i !== S.chat.length - 1) return;
+  const u = S.chat.slice(0, i).reverse().find((m) => m.role === 'user'); if (!u) return;
+  S.chat.splice(i, 1); send(u.content, true);
+};
+A.like = (d) => { const m = S.chat[+d.i]; m.fb = m.fb === 'up' ? '' : 'up'; paintChat(); if (m.fb) toast('Thanks for the feedback'); };
+A.dislike = (d) => { const m = S.chat[+d.i]; m.fb = m.fb === 'down' ? '' : 'down'; paintChat(); if (m.fb) toast('Thanks. Tell NEXA what to do differently.'); };
+A.share = (d) => { const t = S.chat[+d.i].content; if (navigator.share) navigator.share({ text: t }).catch(() => {}); else copyText(t); };
+
+/* ---------- outreach run ---------- */
+A.run = async () => {
+  if (S.runBusy) return; S.runBusy = true; render();
+  try { await fn(S.running ? 'run_stop' : 'run_start'); } catch (e) { toast(needsBackend(e)); }
+  S.runBusy = false; try { await loadAll(); } catch (e) {} render();
+};
+A.golf = (d) => { S.tab = 'leads'; S.lf = d.v; S.stack = []; render(); };
+A.setst = async (d, el) => {
+  const p = S.prospects.find((x) => x.id === d.id); if (!p) return;
+  try { await db(`prospects?id=eq.${d.id}`, { method: 'PATCH', body: JSON.stringify({ status: el.value }) }); p.status = el.value; render(); toast('Updated'); }
+  catch (e) { toast(e.message); }
+};
+A.block = async (d) => {
+  try { await fn('admin_block', { email: d.e, blocked: d.b === '1' }); const r = await fn('admin_users'); S.users = r.users || []; renderStack(); toast(d.b === '1' ? 'Blocked. Their outreach stops.' : 'Unblocked'); }
+  catch (e) { toast(needsBackend(e)); }
+};
+A.savedet = async () => {
+  const v = { sender_name: $('#st-n').value.trim().slice(0, 80), portfolio: $('#st-pf').value.trim().slice(0, 300), business_info: $('#biz').value.trim().slice(0, 2000) };
+  if (v.portfolio && !/^https:\/\//.test(v.portfolio)) return toast('Portfolio link must start with https://');
+  try { await db(`settings?user_id=eq.${S.uid}`, { method: 'PATCH', body: JSON.stringify(v) }); Object.assign(S.settings, v); toast('Saved'); }
+  catch (e) { toast(e.message); }
+};
+
+/* ---------- connections ---------- */
+A.oauth = async (d) => { try { const r = await fn('oauth_start', { provider: d.v }); location.href = r.url; } catch (e) { toast(needsBackend(e)); } };
+A.msoauth = async () => {
+  const h = ($('#ms-i')?.value || '').trim(); S.mastoHost = h;
+  if (!h) return toast('Enter your Mastodon server first');
+  try { const r = await fn('oauth_start', { provider: 'mastodon', instance: h }); location.href = r.url; } catch (e) { toast(needsBackend(e)); }
+};
+A.mstogg = () => { S.mastoTok = !S.mastoTok; render(); };
+A.mstok = async () => {
+  try { await fn('connect_mastodon_token', { instance: $('#ms-i').value.trim(), token: $('#ms-t').value.trim() }); S.mastoTok = false; await loadAll(); render(); toast('Mastodon connected'); }
+  catch (e) { toast(needsBackend(e)); }
+};
+A.tgconn = async () => {
+  try { await fn('connect_telegram', { bot_token: $('#tg-b').value.trim(), chat_id: $('#tg-c').value.trim() }); await loadAll(); render(); toast('Telegram connected'); }
+  catch (e) { toast(needsBackend(e)); }
+};
+A.dcconn = async () => {
+  try { await fn('connect_discord', { webhook_url: $('#dc-w').value.trim() }); await loadAll(); render(); toast('Discord connected'); }
+  catch (e) { toast(needsBackend(e)); }
+};
 async function saveTarget(id, v) { try { await db(`services?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ daily_target: v }) }); S.services.find((s) => s.id === id).daily_target = v; render(); toast('Target set to ' + v); } catch (e) { toast(e.message); } }
 document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.tagName === 'SELECT' || el.tagName === 'INPUT') return; if (el.tagName === 'A') return; A[el.dataset.act]?.(el.dataset, el); });
 document.addEventListener('change', (e) => { const el = e.target.closest('select[data-act],input[data-act]'); if (el) A[el.dataset.act]?.(el.dataset, el); });
@@ -784,5 +1124,3 @@ document.addEventListener('input', (e) => { if (e.target.id === 'ctext') { e.tar
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-</body>
-</html>
