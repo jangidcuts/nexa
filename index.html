@@ -624,7 +624,7 @@ async function loadAll() {
   if (ch) { S.chat = ch.reverse(); S.lastSeenAt = S.chat.length ? S.chat[S.chat.length - 1].created_at : ''; }
   if (icon) { S.icon = icon[0]?.value?.data_url || ''; fabIcon(); }
   if (S.owner) { const [al, po] = await Promise.all([q('allowed_emails?select=*&order=added_at.asc'), quiet('studio_posts?select=*&order=created_at.desc&limit=10')]); if (al) S.allowed = al; if (po) S.posts = po; }
-  await Promise.all([loadLegal(), loadStatus()]);
+  await Promise.all([loadLegal(), loadStatus(), loadExtra()]);
 }
 async function loadStatus() {
   try { const r = await fn('status'); S.status = r.report || null; S.configured = r.configured || {}; S.running = !!r.running; S.lastTick = r.last_tick_at || null; if (typeof r.owner === 'boolean') S.owner = r.owner; }
@@ -778,7 +778,7 @@ function settingsView() {
 const capText = (d) => [d?.title, d?.caption, (d?.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' ')].filter(Boolean).join('\n\n');
 const resLine = (p, r, post) => `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.status === 'posted' ? `<span class="okc">Posted</span>${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}` : r.status === 'manual' ? `Copy and post it yourself <button class="link" data-act="cpycap" data-id="${post.id}" data-p="${p}" style="padding:0 0 0 6px">Copy caption</button>` : `<span class="bad">${esc(r.error || 'Failed')}</span>`}</span></div>`;
 function studioView() {
-  if (!S.owner) return '';
+  if (!S.owner) return ownerLine();
   const thumb = (p) => { const m = (p.media || [])[0]; return m ? (m.type === 'image' ? `<img class="hthumb" src="${esc(m.url)}" alt="" loading="lazy">` : `<span class="hthumb">${ic('play', 20)}</span>`) : `<span class="hthumb">${ic('file', 20)}</span>`; };
   const stl = { published: ['Published', 'ok'], partial: ['Partly published', 'warn'], failed: ['Failed', 'warn'], publishing: ['Publishing', ''], ready: ['Draft', 'demo'], draft: ['Draft', 'demo'] };
   const hist = S.posts.map((p) => { const [t, c] = stl[p.status] || [p.status, '']; const res = p.results || {};
@@ -833,14 +833,16 @@ function pageHtml(pg) {
   if (pg.p === 'profile') { const um = Auth.claims().user_metadata || {}, name = um.full_name || um.name || S.email.split('@')[0], has = !!S.prof && (S.prof.providers.includes('email') || S.prof.hasPw);
     return ['Profile', `<div class="col"><div class="card" style="text-align:center"><div class="av big">${esc((name[0] || 'U').toUpperCase())}</div><h2 style="margin-top:10px">${esc(name)}</h2><p class="mu sm">${esc(S.email)}</p>${S.owner ? badge('Owner') : ''}</div>
     <div class="card col"><h3>${S.prof ? (has ? 'Change password' : 'Create password') : 'Password'}</h3>${S.prof ? `${has ? '' : '<p class="mu sm">You signed in with Google. Create a password to also sign in with your email.</p>'}<div class="fld"><input id="pw1" type="password" placeholder="New password (min 8 characters)" autocomplete="new-password"></div><div class="fld"><input id="pw2" type="password" placeholder="Confirm password" autocomplete="new-password"></div><button class="btn p" data-act="setpw">${has ? 'Change password' : 'Create password'}</button>` : '<p class="mu sm">Loading…</p>'}</div>
+    <div class="card col"><h3>My clients</h3><p class="mu sm">Download a CSV of your own clients and leads. Nobody else's data is included.</p><button class="btn" data-act="csv">${ic('file', 16)} Download CSV</button></div>
     <div class="card"><button class="btn w danger" data-act="logout">${ic('logout', 16)} Sign out</button></div></div>`]; }
   if (pg.p === 'client') return clientPage(pg.a);
   if (pg.p === 'settings') return ['Settings', settingsView()];
   if (pg.p === 'outreach') return ['Outreach Settings', outreachView()];
-  if (pg.p === 'create') return S.owner ? createPage() : ['', ''];
+  if (pg.p === 'create') return S.owner ? createPage() : ['Create Post', ownerLine()];
   if (pg.p === 'legal') { const l = legalPages().find((x) => x.slug === pg.a) || { title: 'Not found', body: '' }; return [l.title, `<div>${mdLite(l.body)}${l.updated_at ? `<p class="mu xs" style="margin-top:20px">Last updated ${new Date(l.updated_at).toLocaleDateString()}</p>` : ''}</div>`]; }
   if (pg.p === 'admin') return S.owner ? adminPage() : ['', ''];
   if (pg.p === 'adminedit' && S.owner) { const l = legalPages().find((x) => x.slug === pg.a) || { slug: pg.a, title: pg.a, body: '' }; return ['Edit page', `<div class="col"><div class="fld"><label>Title</label><input id="ae-t" value="${esc(l.title)}"></div><div class="fld"><label>Content (use "# " for headings and "- " for bullets)</label><textarea id="ae-b" style="min-height:48vh">${esc(l.body)}</textarea></div><div class="row wrap"><button class="btn p" data-act="saveleg" data-a="${esc(l.slug)}">Save</button>${LEGAL_DEFAULT[l.slug] ? `<button class="btn" data-act="resetleg" data-a="${esc(l.slug)}">Reset to default</button>` : `<button class="btn danger" data-act="delleg" data-a="${esc(l.slug)}">Delete page</button>`}</div></div>`]; }
+  const x = extraPage(pg); if (x) return x;
   return ['', '<p class="mu">Not available.</p>'];
 }
 /* re-rendering the same page keeps its scroll and skips the slide animation */
@@ -856,16 +858,17 @@ function push(p, a) {
   S.stack.push({ p, a }); closeDrawer(); renderStack();
   if (p === 'client') loadMsgs(a).then(() => { if (S.stack.at(-1)?.a === a) renderStack(); });
   if (p === 'inbox') markRead();
+  if (['access', 'portfolio', 'blocklist'].includes(p)) loadPageData(p).then(() => { if (S.stack.at(-1)?.p === p) renderStack(); }).catch((e) => toast(needsBackend(e)));
   if (p === 'admin') fn('admin_users').then((r) => { S.users = r.users || []; }).catch((e) => { S.users = []; toast(e.message); }).then(() => { if (S.stack.at(-1)?.p === 'admin') renderStack(); });
   if (p === 'profile' && !S.prof) Auth.me().then((u) => { S.prof = { providers: u?.app_metadata?.providers || (u?.identities || []).map((i) => i.provider) || [], hasPw: !!u?.user_metadata?.has_password }; if (S.stack.at(-1)?.p === 'profile') renderStack(); });
 }
 function markRead() { if (S.inboxTab !== 'notifs') return; S.notifs.filter((n) => !n.read).forEach((n) => { n.read = true; db(`notifications?id=eq.${n.id}`, { method: 'PATCH', body: JSON.stringify({ read: true }) }).catch(() => {}); }); }
 
 /* ---------- shell ---------- */
-const tabsFor = () => (S.owner ? [['dash', 'Dashboard', 'home'], ['chat', 'AI Chat', 'msg2'], ['create', '', 'plus'], ['leads', 'Leads', 'userplus'], ['studio', 'Studio', 'film']] : [['dash', 'Dashboard', 'home'], ['chat', 'AI Chat', 'msg2'], ['leads', 'Leads', 'userplus'], ['settings', 'Settings', 'gear']]);
+const tabsFor = () => [['dash', 'Dashboard', 'home'], ['chat', 'AI Chat', 'msg2'], ['create', '', 'plus'], ['leads', 'Leads', 'userplus'], ['studio', 'Studio', 'film']];
 function render(anim) {
   if (!tabsFor().some(([k]) => k === S.tab) || S.tab === 'create') S.tab = 'dash';
-  S.stack = S.stack.filter((p) => S.owner || !['admin', 'adminedit', 'create'].includes(p.p));
+  S.stack = S.stack.filter((p) => S.owner || !['admin', 'adminedit', 'access'].includes(p.p));
   const m = $('#main'), chat = S.tab === 'chat' && !S.blocked, y = m.scrollTop; m.classList.toggle('chatmode', chat);
   m.innerHTML = `<div class="page-in${anim ? ' ani' : ''}">${S.blocked && S.tab !== 'dash' ? blockedView() : { dash: dashView, chat: chatView, leads: leadsView, settings: settingsView, studio: studioView }[S.tab]()}</div>`;
   if (!anim) m.scrollTop = y;
@@ -879,7 +882,7 @@ function render(anim) {
 const editing = () => { const a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
 function refresh() { if (!editing()) render(); }
 function openDrawer() {
-  const d = [['users', 'Interested Clients', 'inbox:clients'], ['sliders', 'Outreach Settings', 'p:outreach'], ['gear', 'Settings', 'p:settings'], ...(S.owner ? [['film', 'Studio', 'tab:studio'], ['edit', 'Admin Panel', 'p:admin']] : []), ['shield', 'Privacy Policy', 'p:legal:privacy'], ['file', 'Terms of Service', 'p:legal:terms']];
+  const d = [['users', 'Interested Clients', 'inbox:clients'], ['sliders', 'Outreach Settings', 'p:outreach'], ['gear', 'Settings', 'p:settings'], ['briefcase', 'Portfolio', 'p:portfolio'], ['msg2', 'Message tone', 'p:tone'], ['ban', 'Blocklist', 'p:blocklist'], ['chart', 'Reports', 'p:reports'], ['film', 'Studio', 'tab:studio'], ...(S.owner ? [['key', 'Give Access', 'p:access'], ['edit', 'Admin Panel', 'p:admin']] : []), ['shield', 'Privacy Policy', 'p:legal:privacy'], ['file', 'Terms of Service', 'p:legal:terms']];
   const dark = document.documentElement.dataset.theme !== 'light';
   $('#drawer').innerHTML = `<div class="dh">${logoImg(20)}</div>${(S.blocked ? d.slice(-2) : d).map(([i, l, t]) => `<button class="mi" data-act="dgo" data-t="${t}">${ic(i)}<span>${l}</span></button>`).join('')}<button class="mi" data-act="theme" style="margin-top:auto">${ic(dark ? 'moon' : 'sun')}<span>Mode</span><span class="mu xs" style="margin-left:auto">${dark ? 'Dark' : 'Light'}</span></button><button class="mi" data-act="logout">${ic('logout')}<span>Sign out</span></button>`;
   document.body.classList.add('dr');
@@ -1013,7 +1016,7 @@ async function uploadFile(f) {
   return { path, url: `${CFG.URL}/storage/v1/object/public/studio/${path}`, type: f.type.startsWith('video/') ? 'video' : 'image', mime: f.type, size: f.file.size };
 }
 const capOf = (post, p) => capText((post?.drafts || {})[p] || {});
-A.create = () => { if (!S.owner) return; cpReset(); push('create'); };
+A.create = () => { if (S.owner) cpReset(); push('create'); };
 A.cppick = () => $('#cp-f')?.click();
 A.cpfiles = (d, el) => {
   const picked = [...el.files]; el.value = '';
@@ -1181,6 +1184,112 @@ function pwWatch() {
   new MutationObserver((list) => { if (list.some((m) => m.addedNodes.length)) pwEnhance(); }).observe(document.body, { childList: true, subtree: true });
 }
 if (document.body) pwWatch(); else addEventListener('DOMContentLoaded', pwWatch);
+/* ---------- owner gate, per-user pages: Give Access, Portfolio, Message tone, Blocklist, Reports, CSV ---------- */
+const OWNER_MSG = 'This feature is only for the owner.';
+Object.assign(IC, { briefcase: 'M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2zM16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16', chart: 'M3 3v18h18M7 15l4-4 3 3 5-6', ban: 'M12 22a10 10 0 100-20 10 10 0 000 20zM4.9 4.9l14.2 14.2', key: 'M21 2l-2 2m-7.6 7.6a5.5 5.5 0 11-7.8 7.8 5.5 5.5 0 017.8-7.8zM15.5 7.5l3 3L22 7l-3-3' });
+const ownerLine = () => `<div class="col"><p class="mu" style="padding:24px 4px">${OWNER_MSG}</p></div>`;
+const TONE_PRESETS = [['friendly', 'Friendly'], ['professional', 'Professional'], ['short', 'Short and direct'], ['hinglish', 'Hinglish (Hindi and English mix)']];
+S.portfolio = S.portfolio || []; S.blist = S.blist ?? null; S.rep = S.rep || null; S.repDays = S.repDays || 7;
+
+// Loaded for every user; RLS keeps each list to that user's own rows.
+async function loadExtra() {
+  const [pf, bl] = await Promise.all([db('portfolio_items?select=*&order=created_at.asc').catch(() => null), db('blocklist?select=*&order=created_at.asc').catch(() => null)]);
+  if (pf) S.portfolio = pf; if (bl) S.blist = bl;
+}
+async function loadPageData(p) {
+  if (p === 'access' && S.owner) { const r = await fn('admin_users'); S.users = r.users || []; }
+  if (p === 'portfolio') { const pf = await db('portfolio_items?select=*&order=created_at.asc').catch(() => null); if (pf) S.portfolio = pf; }
+  if (p === 'blocklist') { const bl = await db('blocklist?select=*&order=created_at.asc').catch(() => null); if (bl) S.blist = bl; }
+}
+
+function pfPage() {
+  const list = S.portfolio.map((it, i) => `<div class="row" style="padding:8px 0;border-top:1px solid var(--bd)"><span class="grow"><span class="b sm">${esc(it.title)}</span><br><span class="mu xs">${esc(it.url || '')}${it.note ? ' · ' + esc(it.note) : ''}</span></span><button class="ib" data-act="pfdel" data-i="${i}" aria-label="Remove">${ic('x', 16)}</button></div>`).join('');
+  return ['Portfolio', `<div class="col">
+  <div class="card col"><div class="b">Your work</div><p class="mu xs">NEXA can share these with people it messages. Only your own items are used. You can also ask NEXA in AI Chat to add or remove items.</p>${list || '<p class="mu sm">No items yet.</p>'}</div>
+  <div class="card col"><div class="b">Add from a link</div><p class="mu xs">Paste a link to your work. NEXA reads the page and fills the title.</p><div class="fld"><input id="pf-u" type="url" placeholder="https://your-site.com/work" autocapitalize="none"></div><div class="fld"><input id="pf-n" placeholder="Short note (optional)"></div><button class="btn p" data-act="pflink">${ic('link', 16)} Add from link</button></div>
+  <div class="card col"><div class="b">Add by hand</div><div class="fld"><input id="pf-t" placeholder="Title, e.g. Wedding film, Jaipur"></div><div class="fld"><input id="pf-l" placeholder="Link (optional)" autocapitalize="none"></div><button class="btn" data-act="pfadd">${ic('plus', 16)} Add</button></div></div>`];
+}
+function tonePage() {
+  const cur = S.settings.message_tone || '';
+  return ['Message tone', `<div class="col"><div class="card col"><div class="b">How NEXA writes the first message</div><p class="mu xs">Pick a style, or write your own in one line. Replies follow the same tone.</p>
+  <div class="chips">${TONE_PRESETS.map(([k, l]) => `<button class="chip ${cur === k ? 'sel' : ''}" data-act="tonepick" data-v="${k}">${l}</button>`).join('')}</div>
+  <div class="fld"><label>Your own tone (one line)</label><textarea id="tn-t" maxlength="300" placeholder="e.g. Warm and polite, one short question at the end">${TONE_PRESETS.some(([k]) => k === cur) ? '' : esc(cur)}</textarea></div>
+  <div class="row wrap"><button class="btn p" data-act="tonesave">Save tone</button><button class="btn" data-act="toneai">${ic('refresh', 16)} Let AI improve it</button></div></div></div>`];
+}
+function blPage() {
+  const L = S.blist;
+  const list = L === null ? '<p class="mu sm">Loading…</p>' : L.map((b) => `<div class="row" style="padding:8px 0;border-top:1px solid var(--bd)"><span class="grow sm">${badge(b.kind === 'person' ? 'Person' : 'Word', '')} ${esc(b.value)}</span><button class="ib" data-act="bldel" data-v="${esc(b.value)}" aria-label="Remove">${ic('x', 16)}</button></div>`).join('') || '<p class="mu sm">Nothing blocked yet.</p>';
+  return ['Blocklist', `<div class="col"><div class="card col"><div class="b">Blocked people and words</div><p class="mu xs">NEXA never messages a blocked person, and skips posts with a blocked word.</p>${list}</div>
+  <div class="card col"><div class="b">Add</div><div class="fld"><select id="bl-k"><option value="person">Person (name or handle)</option><option value="word">Word or phrase</option></select></div><div class="row"><input id="bl-v" placeholder="e.g. spamuser or free trial"><button class="ib" data-act="bladd" aria-label="Add">${ic('plus', 22)}</button></div></div></div>`];
+}
+function rpPage() {
+  const r = S.rep, days = S.repDays;
+  const sum = (k) => (r ? r.by_day.reduce((a, d) => a + (d[k] || 0), 0) : 0);
+  const svc = (o) => Object.entries(o || {}).map(([k, v]) => `<div class="row sm"><span class="grow">${esc(k)}</span><span class="mu xs">${v}</span></div>`).join('') || '<p class="mu sm">Nothing yet.</p>';
+  const body = !r ? '<p class="mu sm">Pick a range to see your report.</p>' : `<div class="card col"><div class="b">Last ${r.days} days</div><p class="mu xs">Your own numbers only.</p>
+    <div class="row sm"><span class="grow">First messages sent</span><b>${sum('first_messages')}</b></div><div class="row sm"><span class="grow">Replies sent</span><b>${sum('replies_sent')}</b></div><div class="row sm"><span class="grow">Replies received</span><b>${sum('replies_received')}</b></div><div class="row sm"><span class="grow">Leads found</span><b>${r.leads_found}</b></div></div>
+    <div class="card col"><div class="b">Per day</div>${r.by_day.map((d) => `<div class="row sm"><span class="grow">${esc(d.day)}</span><span class="mu xs">${d.first_messages} sent · ${d.replies_sent} replies · ${d.replies_received} in</span></div>`).join('') || '<p class="mu sm">No activity in this range.</p>'}</div>
+    <div class="card col"><div class="b">First messages by service</div>${svc(r.first_messages_by_service)}<div class="b" style="margin-top:8px">Leads found by service</div>${svc(r.leads_found_by_service)}</div>`;
+  return ['Reports', `<div class="col"><div class="card col"><div class="b">Choose a range</div><div class="chips">${[7, 14, 30].map((n) => `<button class="chip ${days === n ? 'sel' : ''}" data-act="rpt" data-n="${n}">Last ${n} days</button>`).join('')}</div><p class="mu xs">You can also ask NEXA in AI Chat, for example "report for the last 14 days".</p></div>${body}</div>`];
+}
+function accessPage() {
+  if (!S.owner) return ['', ''];
+  const U = S.users;
+  const rows = U === null ? '<p class="mu sm">Loading…</p>' : U.map((u) => `<div class="row" style="padding:8px 0;border-top:1px solid var(--bd)"><span class="grow"><span class="b sm">${esc(u.name || u.email)}</span><br><span class="mu xs">${esc(u.email)} · ${u.is_owner ? 'Owner' : u.joined ? 'signed up' : 'not signed up yet'}${u.blocked ? ' · paused' : ''}</span></span>${u.is_owner ? badge('Owner') : `<button class="btn sm danger" data-act="gadel" data-e="${esc(u.email)}">${ic('trash', 14)} Remove</button>`}</div>`).join('');
+  return ['Give Access', `<div class="col"><div class="card col"><div class="b">Friends who can use NEXA</div><p class="mu xs">Add a friend's email. They sign up with that email and connect their own accounts (Bluesky, Mastodon, Gmail, Threads). Their clients and data stay private to them.</p>${rows}
+  <div class="row" style="border-top:1px solid var(--bd);padding-top:10px"><input id="ga-e" type="email" placeholder="Friend's email" autocapitalize="none"><button class="ib" data-act="gaadd" aria-label="Add">${ic('plus', 22)}</button></div><p class="mu xs">For Gmail connect, also add the friend as a Test user in Google Cloud while the Google app is in Testing.</p></div></div>`];
+}
+// Called from pageHtml for the pages above; returns null for any other page.
+function extraPage(pg) {
+  if (pg.p === 'access') return accessPage();
+  if (pg.p === 'portfolio') return pfPage();
+  if (pg.p === 'tone') return tonePage();
+  if (pg.p === 'blocklist') return blPage();
+  if (pg.p === 'reports') return rpPage();
+  return null;
+}
+
+/* ---------- actions (override the older direct-to-database versions) ---------- */
+const reloadUsers = async () => { const r = await fn('admin_users'); S.users = r.users || []; renderStack(); };
+A.adda = async () => { const e = $('#al-e').value.trim().toLowerCase(); if (!validEmail(e)) return toast('Enter a valid email'); try { await fn('allowed_add', { email: e }); await loadAll(); render(); toast('Access given'); } catch (x) { toast(needsBackend(x)); } };
+A.dela = async (d) => { try { await fn('allowed_remove', { email: d.e }); await loadAll(); render(); toast('Access removed'); } catch (x) { toast(needsBackend(x)); } };
+A.gaadd = async () => { const e = $('#ga-e').value.trim().toLowerCase(); if (!validEmail(e)) return toast('Enter a valid email'); try { await fn('allowed_add', { email: e }); $('#ga-e').value = ''; await reloadUsers(); toast('Access given'); } catch (x) { toast(needsBackend(x)); } };
+A.gadel = async (d) => { try { await fn('allowed_remove', { email: d.e }); await reloadUsers(); toast('Access removed'); } catch (x) { toast(needsBackend(x)); } };
+
+const pfClean = (l) => l.map(({ title, url, note }) => ({ title, url: url || '', note: note || '' }));
+async function pfSaveList(list) { try { await fn('portfolio_save', { items: pfClean(list) }); S.portfolio = await db('portfolio_items?select=*&order=created_at.asc'); renderStack(); toast('Saved'); } catch (e) { toast(needsBackend(e)); } }
+A.pfadd = () => { const t = $('#pf-t').value.trim(); if (!t) return toast('Write a title'); return pfSaveList([...S.portfolio, { title: t.slice(0, 80), url: $('#pf-l').value.trim(), note: '' }]); };
+A.pfdel = (d) => pfSaveList(S.portfolio.filter((_, i) => i !== +d.i));
+A.pflink = async () => {
+  const u = $('#pf-u').value.trim(); if (!u) return toast('Paste a link first'); toast('Reading the page…');
+  try { const r = await fn('portfolio_from_link', { url: u, note: $('#pf-n').value.trim() }); if (r.ok === false) return toast(r.message || 'Could not add that link'); S.portfolio = await db('portfolio_items?select=*&order=created_at.asc'); renderStack(); toast('Added'); }
+  catch (e) { toast(needsBackend(e)); }
+};
+
+async function toneSaveFn(v) { try { const r = await fn('tone_save', { tone: v }); S.settings.message_tone = r.tone || v; renderStack(); toast('Tone saved'); } catch (e) { toast(needsBackend(e)); } }
+A.tonepick = (d) => toneSaveFn(d.v);
+A.tonesave = () => { const v = $('#tn-t').value.trim(); if (!v) return toast('Write a tone first'); return toneSaveFn(v); };
+A.toneai = async () => { toast('AI is improving the tone…'); try { const r = await fn('tone_improve'); S.settings.message_tone = r.tone; renderStack(); toast('Tone improved'); } catch (e) { toast(needsBackend(e)); } };
+
+A.bladd = async () => {
+  const v = $('#bl-v').value.trim(); if (!v) return toast('Write a name or word');
+  try { await fn('blocklist_add', { kind: $('#bl-k').value, value: v }); await loadPageData('blocklist'); renderStack(); toast('Blocked'); } catch (e) { toast(needsBackend(e)); }
+};
+A.bldel = async (d) => { try { await fn('blocklist_remove', { value: d.v }); await loadPageData('blocklist'); renderStack(); toast('Removed'); } catch (e) { toast(needsBackend(e)); } };
+
+A.rpt = async (d) => { S.repDays = +d.n; try { S.rep = await fn('report_range', { days: S.repDays }); } catch (e) { toast(needsBackend(e)); } renderStack(); };
+
+// CSV of the current user's own clients (RLS and a user filter both apply)
+A.csv = async () => {
+  let rows = S.prospects;
+  try { rows = await db(`prospects?select=*&user_id=eq.${S.uid}&order=found_at.desc&limit=5000`); } catch (e) { toast('Using the clients already loaded'); }
+  const cols = ['author_name', 'author_handle', 'platform', 'service', 'status', 'contact_channel', 'contact_email', 'contact_phone', 'contact_telegram', 'found_at', 'first_contact_at', 'last_activity'];
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => q(r[c])).join(','))].join('\r\n');
+  const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'nexa-my-clients.csv'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000); toast(`Downloaded ${rows.length} clients`);
+};
 async function saveTarget(id, v) { try { await db(`services?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ daily_target: v }) }); S.services.find((s) => s.id === id).daily_target = v; render(); toast('Target set to ' + v); } catch (e) { toast(e.message); } }
 document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.tagName === 'SELECT' || el.tagName === 'INPUT') return; if (el.tagName === 'A') return; A[el.dataset.act]?.(el.dataset, el); });
 document.addEventListener('change', (e) => { const el = e.target.closest('select[data-act],input[data-act]'); if (el) A[el.dataset.act]?.(el.dataset, el); });
