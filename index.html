@@ -258,6 +258,18 @@ a.btn{text-decoration:none;color:inherit}
 .pw-eye:active{background:rgba(127,127,127,.15)}
 .pw-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #fab{transition:box-shadow .15s}
+.sr-only{position:absolute!important;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);pointer-events:none}
+.cr-ov{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.78);display:grid;place-items:center;padding:16px}
+.cr-box{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;width:min(92vw,380px);display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+.cr-stage{position:relative;overflow:hidden;margin:0 auto;background:#000;border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.cr-stage:active{cursor:grabbing}
+.cr-img{position:absolute;max-width:none;pointer-events:none;-webkit-user-drag:none;user-select:none}
+.cr-frame{position:absolute;box-sizing:border-box;border:2px solid #fff;box-shadow:0 0 0 2000px rgba(0,0,0,.55);pointer-events:none}
+.cr-frame.round{border-radius:50%}
+.cr-z{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mu)}
+.cr-z input{flex:1}
+.cr-vid{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000}
+.cr-btns{display:flex;gap:10px;justify-content:flex-end}
 </style>
 </head>
 <body>
@@ -805,7 +817,7 @@ function createPage() {
   }
   const th = C.files.map((f, i) => `<div class="th">${f.type.startsWith('image/') ? `<img src="${f.url}" alt="">` : `<video src="${f.url}" muted playsinline preload="metadata"></video><span class="vt">Video</span>`}<button class="rm" data-act="cprm" data-i="${i}" aria-label="Remove">${ic('x', 14)}</button></div>`).join('');
   const chip = (p) => { const ok = p === 'whatsapp' || isConn(p); return `<button class="chip big ${C.plats.includes(p) ? 'sel' : ''}" data-act="cpplat" data-p="${p}" ${ok ? '' : 'disabled'}>${PL[p]}${ok ? '' : ' · not connected'}</button>`; };
-  return ['Create Post', `<div class="col"><div class="card col"><div class="b">Photos or video</div>${th ? `<div class="thumbs">${th}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}<input type="file" id="cp-f" accept="image/*,video/*" multiple hidden data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
+  return ['Create Post', `<div class="col"><div class="card col"><div class="b">Photos or video</div>${th ? `<div class="thumbs">${th}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}<input type="file" id="cp-f" accept="image/*,video/*" multiple class="sr-only" data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
   <div class="card col"><div class="b">What is this post about?</div><textarea id="cp-n" data-act="cpnote" placeholder="e.g. Before/after colour grade for a wedding film. Mention that bookings are open.">${esc(C.note)}</textarea></div>
   <div class="card col"><div class="b">Post on</div><div class="chips">${STUDIO_PL.map(chip).join('')}</div><p class="mu xs">Only connected platforms can be chosen. YouTube needs a video. Instagram needs a photo or video.</p></div>
   <button class="btn p w big" data-act="cpdraft" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : 'Write captions with AI'}</button></div>`];
@@ -819,7 +831,7 @@ function adminPage() {
   return ['Admin Panel', `<div class="col">
   <div class="card col"><div class="b">Users</div><p class="mu xs">Only these emails can sign in. Blocked users cannot use NEXA and their outreach stops.</p>${users}
   <div class="row" style="border-top:1px solid var(--bd);padding-top:10px"><input id="al-e" type="email" placeholder="Friend's email" autocapitalize="none"><button class="ib" data-act="adda" aria-label="Add">${ic('plus', 22)}</button></div><p class="mu xs">For Gmail connect, also add the friend as a Test user in Google Cloud while the Google app is in Testing.</p></div>
-  <div class="card col"><div class="b">AI button icon</div><div class="row"><img class="ico-prev" src="${esc(fabImg())}" alt=""><p class="mu xs grow">The round AI button every user sees. Square images look best.</p></div><input type="file" id="ic-f" accept="image/png,image/jpeg,image/webp" hidden data-act="icfile"><div class="row wrap"><button class="btn sm p" data-act="icpick">${ic('upload', 16)} Upload icon</button>${S.icon ? '<button class="btn sm" data-act="icreset">Use default robot</button>' : ''}</div></div>
+  <div class="card col"><div class="b">AI button icon</div><div class="row"><img class="ico-prev" src="${esc(fabImg())}" alt=""><p class="mu xs grow">The round AI button every user sees. Square images look best.</p></div><input type="file" id="ic-f" accept="image/*" class="sr-only" data-act="icfile"><div class="row wrap"><button class="btn sm p" data-act="icpick">${ic('upload', 16)} Upload icon</button>${S.icon ? '<button class="btn sm" data-act="icreset">Use default robot</button>' : ''}</div></div>
   <div class="card col"><div class="b">Pages</div><p class="mu xs">Edit the pages shown in the app. Changes go live immediately.</p>${legalPages().map((l) => `<div class="row tap" style="padding:8px 0;border-top:1px solid var(--bd);cursor:pointer" data-act="push" data-p="adminedit" data-a="${esc(l.slug)}"><span class="grow"><span class="b sm">${esc(l.title)}</span><br><span class="mu xs">/${esc(l.slug)} · ${l.updated_at ? 'updated ' + ago(l.updated_at) : 'default text'}</span></span>${ic('chev', 18)}</div>`).join('')}<button class="btn sm" data-act="newpage" style="align-self:flex-start">${ic('plus', 16)} Add page</button></div></div>`];
 }
 function pageHtml(pg) {
@@ -1018,13 +1030,90 @@ async function uploadFile(f) {
 const capOf = (post, p) => capText((post?.drafts || {})[p] || {});
 A.create = () => { if (S.owner) cpReset(); push('create'); };
 A.cppick = () => $('#cp-f')?.click();
-A.cpfiles = (d, el) => {
+/* Photo and video picks: preview first, nothing is uploaded until the member presses Upload. */
+const canvasBlob = (c, type, q) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('encode'))), type, q));
+function pickShell(title, tip, sw, sh) {
+  const ov = document.createElement('div');
+  ov.className = 'cr-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', title);
+  ov.innerHTML = `<div class="cr-box"><div class="b">${esc(title)}</div><div class="cr-stage" style="width:${sw}px;height:${sh}px"></div><label class="cr-z"><span>Zoom</span><input type="range" min="1" max="4" step="0.01" value="1"></label><p class="xs mu">${esc(tip)}</p><div class="cr-btns"><button class="btn sm" data-cr="cancel">Cancel</button><button class="btn sm p" data-cr="ok">Upload</button></div></div>`;
+  document.body.appendChild(ov);
+  return ov;
+}
+/* Crop a photo: round frame (icons, square output) or the photo's own shape (posts). Resolves to a canvas, or null on cancel. */
+function cropPhoto(file, o) {
+  return new Promise(async (resolve) => {
+    const url = URL.createObjectURL(file), img = new Image(); img.src = url; img.alt = ''; img.draggable = false;
+    try { await img.decode(); } catch (e) { URL.revokeObjectURL(url); toast('This photo could not be opened. Try a JPEG or PNG.'); return resolve(null); }
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const SW = o.round ? Math.round(Math.min(innerWidth - 40, 300)) : Math.round(Math.min(innerWidth - 40, 340));
+    const SH = o.round ? SW : Math.round(Math.min(innerHeight * 0.5, 400));
+    let fw, fh;
+    if (o.round) { fw = fh = Math.round(SW * 0.8); }
+    else { fh = SH * 0.92; fw = fh * (W / H); if (fw > SW * 0.92) { fw = SW * 0.92; fh = fw * (H / W); } }
+    fw = Math.round(fw); fh = Math.round(fh);
+    const ov = pickShell(o.round ? 'Crop icon' : 'Adjust photo', o.round ? 'Drag the photo to position it. Use the slider to zoom.' : 'Drag to position. The photo keeps its shape; zoom in to crop.', SW, SH);
+    const stage = ov.querySelector('.cr-stage'), range = ov.querySelector('input[type=range]');
+    img.className = 'cr-img'; stage.appendChild(img);
+    const frame = document.createElement('div'); frame.className = 'cr-frame' + (o.round ? ' round' : '');
+    frame.style.cssText = `width:${fw}px;height:${fh}px;left:${(SW - fw) / 2}px;top:${(SH - fh) / 2}px`; stage.appendChild(frame);
+    const base = Math.max(fw / W, fh / H), st = { s: base, cx: W / 2, cy: H / 2 };
+    const place = () => {
+      const hw = fw / st.s / 2, hh = fh / st.s / 2;
+      st.cx = Math.min(Math.max(st.cx, hw), W - hw); st.cy = Math.min(Math.max(st.cy, hh), H - hh);
+      img.style.width = W * st.s + 'px'; img.style.height = H * st.s + 'px';
+      img.style.left = SW / 2 - st.cx * st.s + 'px'; img.style.top = SH / 2 - st.cy * st.s + 'px';
+    };
+    let drag = null;
+    stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, cx: st.cx, cy: st.cy }; try { stage.setPointerCapture(e.pointerId); } catch (_) {} });
+    stage.addEventListener('pointermove', (e) => { if (!drag) return; st.cx = drag.cx - (e.clientX - drag.x) / st.s; st.cy = drag.cy - (e.clientY - drag.y) / st.s; place(); });
+    const endDrag = () => { drag = null; };
+    stage.addEventListener('pointerup', endDrag); stage.addEventListener('pointercancel', endDrag);
+    range.addEventListener('input', () => { st.s = base * +range.value; place(); });
+    place();
+    const done = (ok) => {
+      document.removeEventListener('keydown', onKey); ov.remove(); URL.revokeObjectURL(url);
+      if (!ok) return resolve(null);
+      const cw = fw / st.s, ch = fh / st.s, sx = st.cx - cw / 2, sy = st.cy - ch / 2;
+      const k = o.round ? 1 : Math.min(2048, Math.max(cw, ch)) / Math.max(cw, ch);
+      const ow = o.round ? o.size : Math.round(cw * k), oh = o.round ? o.size : Math.round(ch * k);
+      const c = document.createElement('canvas'); c.width = ow; c.height = oh; const x = c.getContext('2d');
+      if (!o.round) { x.fillStyle = '#fff'; x.fillRect(0, 0, ow, oh); }
+      x.drawImage(img, sx, sy, cw, ch, 0, 0, ow, oh);
+      resolve(c);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') done(false); };
+    document.addEventListener('keydown', onKey);
+    ov.querySelector('[data-cr=cancel]').onclick = () => done(false);
+    ov.querySelector('[data-cr=ok]').onclick = () => done(true);
+  });
+}
+/* Video: preview only (no crop). Resolves true when the member presses Upload. */
+function previewVideo(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const ov = pickShell('Preview video', 'Videos are added as they are. Zoom and crop work on photos only.', Math.min(innerWidth - 40, 340), 220);
+    ov.querySelector('.cr-z').remove();
+    const v = document.createElement('video'); v.src = url; v.controls = true; v.playsInline = true; v.muted = true; v.preload = 'metadata'; v.className = 'cr-vid';
+    ov.querySelector('.cr-stage').appendChild(v);
+    const done = (ok) => { document.removeEventListener('keydown', onKey); ov.remove(); URL.revokeObjectURL(url); resolve(ok); };
+    const onKey = (e) => { if (e.key === 'Escape') done(false); };
+    document.addEventListener('keydown', onKey);
+    ov.querySelector('[data-cr=cancel]').onclick = () => done(false);
+    ov.querySelector('[data-cr=ok]').onclick = () => done(true);
+  });
+}
+A.cpfiles = async (d, el) => {
   const picked = [...el.files]; el.value = '';
   for (const f of picked) {
     if (S.cp.files.length >= MAX_FILES) { toast('Up to 10 files per post'); break; }
     if (!/^(image|video)\//.test(f.type)) { toast(`${f.name} is not a photo or video`); continue; }
     if (f.size > MAX_BYTES) { toast(`${f.name} is larger than 50 MB`); continue; }
-    S.cp.files.push({ file: f, url: URL.createObjectURL(f), type: f.type });
+    let file = null;
+    try {
+      if (f.type.startsWith('video/')) { if (await previewVideo(f)) file = f; }
+      else { const c = await cropPhoto(f, { round: false }); if (c) file = new File([await canvasBlob(c, 'image/jpeg', 0.92)], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' }); }
+    } catch (e) { toast('This file could not be added. Try another one.'); }
+    if (file) S.cp.files.push({ file, url: URL.createObjectURL(file), type: file.type });
   }
   renderStack();
 };
@@ -1090,15 +1179,11 @@ document.addEventListener('change', (e) => {
 A.icpick = () => $('#ic-f')?.click();
 A.icfile = async (d, el) => {
   const f = el.files[0]; el.value = ''; if (!f) return;
-  if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return toast('Use a PNG, JPEG or WEBP image');
-  try {
-    const url = URL.createObjectURL(f), img = new Image(); img.src = url; await img.decode(); URL.revokeObjectURL(url);
-    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-    const s = Math.min(img.width, img.height); x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
-    let data = ''; for (const [type, q] of [['image/webp', 0.85], ['image/webp', 0.6], ['image/jpeg', 0.8], ['image/jpeg', 0.5]]) { data = c.toDataURL(type, q); if (data.length <= 170000) break; }
-    if (data.length > 170000) return toast('This image is too detailed. Try a simpler one.');
-    await fn('set_app_icon', { data_url: data }); S.icon = data; fabIcon(); renderStack(); toast('Icon updated');
-  } catch (e) { toast(needsBackend(e)); }
+  if (!/^image\//.test(f.type)) return toast('Use a photo file (PNG, JPEG, WEBP or similar)');
+  const c = await cropPhoto(f, { round: true, size: 256 }); if (!c) return;
+  let data = ''; for (const [type, q] of [['image/webp', 0.85], ['image/webp', 0.6], ['image/jpeg', 0.8], ['image/jpeg', 0.5]]) { data = c.toDataURL(type, q); if (data.length <= 170000) break; }
+  if (data.length > 170000) return toast('This image is too detailed. Try a simpler one.');
+  try { await fn('set_app_icon', { data_url: data }); S.icon = data; fabIcon(); renderStack(); toast('Icon updated'); } catch (e) { toast(needsBackend(e)); }
 };
 A.icreset = async () => { try { await fn('set_app_icon', { data_url: null }); S.icon = ''; fabIcon(); renderStack(); toast('Default robot restored'); } catch (e) { toast(needsBackend(e)); } };
 
