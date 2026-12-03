@@ -361,6 +361,14 @@ a.btn{text-decoration:none;color:inherit}
 #legal .lg-body .li::before{content:"\2022";position:absolute;left:-14px}
 #legal .lg-foot{margin-top:34px;padding-top:14px;border-top:1px solid var(--bd);font-size:13px;color:var(--mu)}
 #legal .lg-foot a,#legal .lg-body a{color:var(--tx)}
+/* Busy buttons: faded, text hidden (width stays the same), small spinner in the middle. */
+button[data-act]{touch-action:manipulation}
+button.busy{opacity:.5;pointer-events:none;color:transparent!important;cursor:progress}
+button.busy.bpos{position:relative}
+button.busy>:not(.bsp){visibility:hidden}
+.bsp{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2px solid rgba(127,127,127,.35);border-top-color:var(--tx);animation:nxspin .8s linear infinite;pointer-events:none}
+.btn.p .bsp{border-color:rgba(127,127,127,.45);border-top-color:var(--inv)}
+@media (prefers-reduced-motion:reduce){.bsp{animation-duration:2.4s}}
 </style>
 </head>
 <body>
@@ -1878,6 +1886,104 @@ A.csv = async () => {
   const a = document.createElement('a'); a.href = url; a.download = 'nexa-my-clients.csv'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000); toast(`Downloaded ${rows.length} clients`);
 };
+/* ---------- busy buttons: instant feedback, no double requests ----------
+   Every button with data-act goes through runAct. The button fades and shows a small spinner at once,
+   an extra click while the request runs is ignored, and the button is restored when the request ends
+   (or after 30 seconds if the network never answers). Sync actions (tabs, chat send, sheets) restore at once. */
+const BUSY = new Map(); // action key -> token of the running request
+const BUSY_MS = 30000;
+const actKey = (ds) => JSON.stringify(Object.keys(ds).sort().map((k) => [k, ds[k]]));
+// Keeps the busy look on every matching button, also after a re-render replaces the buttons.
+function paintBusy() {
+  const live = new Set(BUSY.keys());
+  document.querySelectorAll('button[data-act]').forEach((b) => {
+    const on = live.has(actKey(b.dataset));
+    if (on && !b.classList.contains('busy')) {
+      b.classList.add('busy'); b.setAttribute('aria-busy', 'true');
+      if (getComputedStyle(b).position === 'static') b.classList.add('bpos');
+      if (!b.classList.contains('tg') && !b.querySelector(':scope > .bsp')) b.insertAdjacentHTML('beforeend', '<span class="bsp" aria-hidden="true"></span>');
+    } else if (!on && b.classList.contains('busy')) {
+      b.classList.remove('busy', 'bpos'); b.removeAttribute('aria-busy'); b.querySelector(':scope > .bsp')?.remove();
+    }
+  });
+}
+const watchBusy = () => new MutationObserver(() => { if (BUSY.size || document.querySelector('button.busy')) paintBusy(); }).observe(document.body, { childList: true, subtree: true });
+if (document.body) watchBusy(); else document.addEventListener('DOMContentLoaded', watchBusy);
+function runAct(el) {
+  const act = el.dataset.act, handler = A[act];
+  if (!handler) return;
+  const key = actKey(el.dataset);
+  if (BUSY.has(key)) return; // already running: the extra click is ignored
+  const token = {};
+  BUSY.set(key, token); paintBusy();
+  const release = () => { if (BUSY.get(key) === token) { BUSY.delete(key); paintBusy(); } };
+  let r;
+  try { r = handler(el.dataset, el); } catch (e) { release(); throw e; }
+  if (r && typeof r.then === 'function') {
+    const timer = setTimeout(release, BUSY_MS);
+    Promise.resolve(r).then(null, (e) => console.warn(act, e)).then(() => { clearTimeout(timer); release(); });
+  } else release();
+}
+
+/* ---------- optimistic overrides: the screen updates first, the server confirms ---------- */
+// Refetch only the keywords (not the whole app) after a server-side change.
+const refreshKw = async () => { S.keywords = await db('keywords?select=*&order=created_at.asc'); render(); };
+// Sign-in and OAuth screens: the button stays busy until the browser leaves the page.
+A.google = () => { Auth.google(); return new Promise(() => {}); };
+A.oauth = async (d) => { try { const r = await fn('oauth_start', { provider: d.v }); location.href = r.url; return new Promise(() => {}); } catch (e) { toast(needsBackend(e)); } };
+A.msoauth = async () => {
+  const h = ($('#ms-i')?.value || '').trim(); S.mastoHost = h;
+  if (!h) return toast('Enter your Mastodon server first');
+  try { const r = await fn('oauth_start', { provider: 'mastodon', instance: h }); location.href = r.url; return new Promise(() => {}); } catch (e) { toast(needsBackend(e)); }
+};
+// Toggles flip at once and go back if the save fails.
+A.tg = async (d, el) => {
+  const [t, id] = d.k.split(':'), on = !el.classList.contains('on');
+  const url = t === 's' ? `settings?user_id=eq.${S.uid}` : t === 'sv' ? `services?id=eq.${id}` : t === 'pai' ? `prospects?id=eq.${id}` : '';
+  if (!url) return;
+  const field = t === 's' ? id : t === 'sv' ? 'active' : 'ai_enabled';
+  const obj = t === 's' ? S.settings : t === 'sv' ? S.services.find((x) => x.id === id) : S.prospects.find((p) => p.id === id);
+  const paint = (v) => { el.classList.toggle('on', v); el.setAttribute('aria-checked', v); };
+  paint(on);
+  try { await db(url, { method: 'PATCH', body: JSON.stringify({ [field]: on }) }); if (obj) obj[field] = on; }
+  catch (e) { paint(!on); if (!el.isConnected) render(); toast(e.message); }
+};
+// Daily target: shown at once, saved in the background, put back if the save fails.
+async function setTarget(id, v) {
+  const s = S.services.find((x) => x.id === id), old = s?.daily_target;
+  if (s) s.daily_target = v;
+  render(); toast('Target set to ' + v);
+  try { await db(`services?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ daily_target: v }) }); }
+  catch (e) { if (s) s.daily_target = old; render(); toast(e.message); }
+}
+A.settgt = (d) => setTarget(d.id, +d.v);
+A.custgt = (d, el) => { const v = parseInt(el.value, 10); if (isNaN(v) || v < 0 || v > 1000) return toast('Enter a number from 0 to 1000'); return setTarget(d.id, v); };
+// Keywords: one save, then the new row is added locally (no full reload).
+A.addkw = async (d) => {
+  const t = ($(`#kwin-${d.id}`).value || '').trim().toLowerCase(); if (!t) return toast('Type a keyword first'); if (t.length > 60) return toast('Keyword is too long');
+  const s = S.services.find((x) => x.id === d.id);
+  const post = (extra) => db('keywords?on_conflict=user_id,text', { method: 'POST', headers: { Prefer: 'return=representation,resolution=ignore-duplicates' }, body: JSON.stringify({ user_id: S.uid, text: t, service: s.name, ...extra }) });
+  try {
+    let r; try { r = await post({ source: 'manual' }); } catch (e) { r = await post({}); }
+    if (Array.isArray(r) && r[0]) S.keywords = [...S.keywords.filter((k) => k.id !== r[0].id), r[0]];
+    render(); toast('Keyword added');
+  } catch (e) { toast(e.message); }
+};
+A.delkw = async (d) => {
+  try { await db(`keywords?id=eq.${d.id}`, { method: 'DELETE' }); S.keywords = S.keywords.filter((k) => String(k.id) !== String(d.id)); render(); }
+  catch (e) { toast(e.message); }
+};
+A.delsv = async (d) => {
+  const s = S.services.find((x) => x.id === d.id); if (!s) return;
+  if (!confirm(`Delete "${s.name}"? Its target and keywords will be removed.`)) return;
+  try {
+    await db(`services?id=eq.${d.id}`, { method: 'DELETE' });
+    await db(`keywords?service=eq.${encodeURIComponent(s.name)}`, { method: 'DELETE' }).catch(() => {});
+    S.services = S.services.filter((x) => x.id !== d.id); S.keywords = S.keywords.filter((k) => k.service !== s.name);
+    render(); toast('Service deleted');
+  } catch (e) { toast(e.message); }
+};
+A.genkw = async (d) => { toast('NEXA is writing keywords…'); try { await fn('generate_keywords', { service_id: d.id }); await refreshKw(); toast('Keywords updated'); } catch (e) { toast(needsBackend(e)); } };
 /* ---------- public legal pages: ?page=privacy and ?page=terms (links for the Google consent screen) ----------
  * Opens without login, before the login screen and the app, for logged-out and logged-in visitors alike.
  * The text comes from the legal_pages table when it can be read without login; otherwise (or on any failure)
@@ -1948,7 +2054,7 @@ async function showLegalPage(slug) {
   </div>`;
 }
 async function saveTarget(id, v) { try { await db(`services?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ daily_target: v }) }); S.services.find((s) => s.id === id).daily_target = v; render(); toast('Target set to ' + v); } catch (e) { toast(e.message); } }
-document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.tagName === 'SELECT' || el.tagName === 'INPUT') return; if (el.tagName === 'A') return; A[el.dataset.act]?.(el.dataset, el); });
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.tagName === 'SELECT' || el.tagName === 'INPUT') return; if (el.tagName === 'A') return; runAct(el); });
 document.addEventListener('change', (e) => { const el = e.target.closest('select[data-act],input[data-act]'); if (el) A[el.dataset.act]?.(el.dataset, el); });
 document.addEventListener('keydown', (e) => { if (e.target.id === 'lg-p' && e.key === 'Enter') A.signin(); });
 
