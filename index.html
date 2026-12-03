@@ -303,13 +303,41 @@ a.btn{text-decoration:none;color:inherit}
 /* Chat box: grows with the text up to 40% of the screen (growBox in b3.js), then scrolls. */
 .cin textarea{padding:10px 16px;line-height:22px;max-height:40vh;overflow-y:hidden}
 .cin .seg{align-self:flex-end;margin-bottom:6px}
+
+/* Chat pictures: tray above the input, thumbnails with remove, picture grid in the user bubble, enlarge overlay. */
+.cbox{border-top:1px solid var(--bd);background:var(--bg)}
+.ctray{display:flex;gap:8px;padding:8px 12px 0;overflow-x:auto}
+.ctray[hidden]{display:none}
+.th{position:relative;flex:0 0 64px;width:64px;height:64px;border-radius:10px;overflow:hidden;background:var(--card2)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th.up::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.th .thb{position:absolute;left:0;right:0;bottom:0;font-size:11px;text-align:center;color:#fff;padding:2px 0;z-index:1}
+.th .thx{position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:14px;line-height:20px;padding:0;cursor:pointer;z-index:1}
+.th .thx:disabled{opacity:.4;pointer-events:none}
+.cin .ib:disabled{opacity:.4;pointer-events:none}
+.cimgs{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:260px;margin-bottom:6px}
+.cimgs.n1{grid-template-columns:1fr}
+.cimg{display:block;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--card2);cursor:zoom-in}
+.cimgs.n1 .cimg{aspect-ratio:auto;max-height:260px}
+.cimg img{width:100%;height:100%;object-fit:cover;display:block}
+.cimgs.n1 .cimg img{height:auto;max-height:260px;object-fit:contain}
+.cimg.gone{display:flex;align-items:center;justify-content:center;cursor:default;color:var(--mu);font-size:12px;background:var(--card)}
+.pic-ov{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+.pic-ov img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+
+/* Phones 430 px and narrower: the attach button takes room in the input row, so the row gets slightly tighter. Wider screens are unchanged. */
+@media (max-width:430px){
+  .cin{gap:4px;padding-left:8px;padding-right:8px}
+  .cin .ib{width:40px;height:40px}
+  .cin textarea{padding-left:12px;padding-right:12px}
+}
 </style>
 </head>
 <body>
 <div id="splash" aria-label="NEXA"><div class="sp-halo"></div><div class="sparks"><i></i><i></i></div><div class="sp-logo"><svg viewBox="0 0 1000 258.6" aria-hidden="true"><path class="pb" pathLength="1" style="--d:0.00s" fill-rule="evenodd" d="M0.2 0.2 38.9 0.2 38.9 0.9 50.8 1.6 50.8 2.3 57.9 3.7 59.3 5.2 61.4 5.2 61.4 5.9 68.4 8.7 69.1 10.1 72.6 11.5 74.0 13.6 75.4 13.6 76.8 15.7 78.2 15.7 78.2 17.1 80.3 17.8 88.1 25.5 88.1 26.9 102.1 40.3 102.1 41.7 103.5 41.7 103.5 43.1 114.1 52.9 114.1 54.3 122.5 62.1 122.5 63.5 124.6 64.2 124.6 65.6 133.8 74.0 133.8 75.4 135.2 75.4 136.6 76.8 136.6 78.2 145.7 86.7 145.7 88.1 147.1 88.1 147.1 89.5 154.8 96.5 154.8 97.9 162.6 104.9 162.6 106.3 173.8 116.9 173.8 118.3 175.9 119.0 175.9 120.4 187.2 130.9 187.2 132.3 196.3 140.8 196.3 142.2 205.4 150.6 205.4 152.0 206.8 152.0 207.5 154.1 208.9 154.1 208.9 155.5 216.7 162.6 216.7 164.0 218.1 164.0 218.1 165.4 230.0 176.6 230.0 178.0 237.1 185.1 238.5 185.1 239.9 187.2 242.7 187.9 243.4 189.3 244.8 189.3 247.6 191.4 249.7 191.4 249.7 192.1 253.9 192.8 253.9 193.5 258.1 193.5 258.1 194.2 268.0 194.2 268.0 193.5 265.2 190.7 263.8 190.7 263.8 189.3 237.1 162.6 237.1 161.2 214.6 138.7 214.6 137.3 213.2 137.3 213.2 135.9 209.7 132.3 209.7 130.2 208.2 128.1 208.2 125.3 207.5 125.3 207.5 0.9 208.2 0.2 268.7 0.2 269.4 0.9 269.4 258.8 234.2 258.8 234.2 258.1 230.0 258.1 230.0 257.4 224.4 256.7 223.0 255.3 220.9 255.3 220.9 254.6 215.3 252.5 212.5 249.7 211.1 249.7 208.9 246.9 207.5 246.9 200.5 239.9 200.5 238.5 190.0 228.6 190.0 227.2 181.5 219.5 181.5 218.1 180.1 218.1 180.1 216.7 170.3 207.5 170.3 206.1 156.9 193.5 156.2 191.4 154.8 191.4 154.8 190.0 135.9 171.0 135.9 169.6 126.7 161.2 126.7 159.8 125.3 159.8 124.6 157.6 108.5 142.2 108.5 140.8 99.3 132.3 99.3 130.9 89.5 121.8 89.5 120.4 88.1 120.4 86.0 118.3 86.0 116.9 74.7 106.3 74.7 104.9 73.3 104.9 71.9 103.5 71.9 102.1 64.2 94.4 62.8 94.4 61.4 92.3 60.0 92.3 60.0 90.9 57.2 90.2 56.5 88.8 55.0 88.8 50.8 86.0 48.7 86.0 48.7 85.3 46.6 85.3 44.5 83.9 39.6 83.9 39.6 83.2 24.1 83.2 24.1 83.9 51.5 111.3 52.9 111.3 56.5 114.8 56.5 116.2 59.3 118.3 59.3 119.7 61.4 122.5 61.4 124.6 62.1 124.6 62.1 131.6 62.8 131.6 62.8 255.3 62.1 255.3 62.1 258.8 0.2 258.8Z"/><path class="ph" pathLength="1" style="--d:0.00s" fill-rule="evenodd" d="M0.2 0.2 38.9 0.2 38.9 0.9 50.8 1.6 50.8 2.3 57.9 3.7 59.3 5.2 61.4 5.2 61.4 5.9 68.4 8.7 69.1 10.1 72.6 11.5 74.0 13.6 75.4 13.6 76.8 15.7 78.2 15.7 78.2 17.1 80.3 17.8 88.1 25.5 88.1 26.9 102.1 40.3 102.1 41.7 103.5 41.7 103.5 43.1 114.1 52.9 114.1 54.3 122.5 62.1 122.5 63.5 124.6 64.2 124.6 65.6 133.8 74.0 133.8 75.4 135.2 75.4 136.6 76.8 136.6 78.2 145.7 86.7 145.7 88.1 147.1 88.1 147.1 89.5 154.8 96.5 154.8 97.9 162.6 104.9 162.6 106.3 173.8 116.9 173.8 118.3 175.9 119.0 175.9 120.4 187.2 130.9 187.2 132.3 196.3 140.8 196.3 142.2 205.4 150.6 205.4 152.0 206.8 152.0 207.5 154.1 208.9 154.1 208.9 155.5 216.7 162.6 216.7 164.0 218.1 164.0 218.1 165.4 230.0 176.6 230.0 178.0 237.1 185.1 238.5 185.1 239.9 187.2 242.7 187.9 243.4 189.3 244.8 189.3 247.6 191.4 249.7 191.4 249.7 192.1 253.9 192.8 253.9 193.5 258.1 193.5 258.1 194.2 268.0 194.2 268.0 193.5 265.2 190.7 263.8 190.7 263.8 189.3 237.1 162.6 237.1 161.2 214.6 138.7 214.6 137.3 213.2 137.3 213.2 135.9 209.7 132.3 209.7 130.2 208.2 128.1 208.2 125.3 207.5 125.3 207.5 0.9 208.2 0.2 268.7 0.2 269.4 0.9 269.4 258.8 234.2 258.8 234.2 258.1 230.0 258.1 230.0 257.4 224.4 256.7 223.0 255.3 220.9 255.3 220.9 254.6 215.3 252.5 212.5 249.7 211.1 249.7 208.9 246.9 207.5 246.9 200.5 239.9 200.5 238.5 190.0 228.6 190.0 227.2 181.5 219.5 181.5 218.1 180.1 218.1 180.1 216.7 170.3 207.5 170.3 206.1 156.9 193.5 156.2 191.4 154.8 191.4 154.8 190.0 135.9 171.0 135.9 169.6 126.7 161.2 126.7 159.8 125.3 159.8 124.6 157.6 108.5 142.2 108.5 140.8 99.3 132.3 99.3 130.9 89.5 121.8 89.5 120.4 88.1 120.4 86.0 118.3 86.0 116.9 74.7 106.3 74.7 104.9 73.3 104.9 71.9 103.5 71.9 102.1 64.2 94.4 62.8 94.4 61.4 92.3 60.0 92.3 60.0 90.9 57.2 90.2 56.5 88.8 55.0 88.8 50.8 86.0 48.7 86.0 48.7 85.3 46.6 85.3 44.5 83.9 39.6 83.9 39.6 83.2 24.1 83.2 24.1 83.9 51.5 111.3 52.9 111.3 56.5 114.8 56.5 116.2 59.3 118.3 59.3 119.7 61.4 122.5 61.4 124.6 62.1 124.6 62.1 131.6 62.8 131.6 62.8 255.3 62.1 255.3 62.1 258.8 0.2 258.8Z"/><path class="pb" pathLength="1" style="--d:0.10s" fill-rule="evenodd" d="M374.8 58.6 438.0 58.6 438.0 59.3 450.7 59.3 450.7 60.0 456.3 60.0 456.3 60.7 460.5 60.7 460.5 61.4 466.2 62.1 466.2 62.8 470.4 63.5 471.8 64.9 473.9 64.9 475.3 66.3 477.4 66.3 477.4 67.0 484.4 69.8 485.1 71.2 487.9 71.9 491.4 75.4 492.9 75.4 494.3 77.5 495.7 77.5 505.5 87.4 505.5 88.8 508.3 90.9 508.3 92.3 511.1 95.1 511.8 97.9 513.2 98.6 514.6 102.8 516.0 103.5 516.7 107.8 518.2 109.2 518.2 111.3 519.6 112.7 519.6 115.5 521.0 117.6 522.4 128.1 523.1 128.1 523.1 134.5 523.8 134.5 523.8 175.9 511.1 175.9 511.1 176.6 339.0 176.6 339.7 185.8 340.4 185.8 341.1 191.4 342.5 192.8 343.2 196.3 344.6 197.0 346.0 200.5 348.1 201.9 348.1 203.3 352.3 207.5 355.8 208.9 356.5 210.4 357.9 210.4 360.7 212.5 365.0 213.2 365.0 213.9 370.6 214.6 370.6 215.3 379.0 215.3 379.0 216.0 515.3 216.0 511.1 220.2 511.1 221.6 509.7 221.6 509.0 223.7 505.5 227.2 504.1 227.2 504.1 228.6 496.4 235.7 496.4 237.1 477.4 256.0 476.0 256.0 473.2 258.1 469.7 258.1 469.7 258.8 367.1 258.8 367.1 258.1 360.7 258.1 360.7 257.4 349.5 256.0 349.5 255.3 339.0 252.5 337.5 251.1 335.4 251.1 335.4 250.4 329.8 248.3 327.0 245.5 324.2 244.8 323.5 243.4 322.1 243.4 320.0 240.6 318.6 240.6 315.8 237.1 314.4 237.1 310.1 232.8 310.1 231.4 306.6 228.6 306.6 227.2 304.5 225.8 304.5 224.4 301.0 220.9 299.6 216.7 298.2 216.0 298.2 213.9 296.8 213.2 296.8 211.8 295.4 210.4 295.4 208.2 294.7 208.2 294.7 206.1 293.3 204.7 292.6 199.8 291.2 197.7 289.8 185.8 289.1 185.8 289.1 176.6 288.4 176.6 289.1 131.6 289.8 131.6 289.8 126.0 290.5 126.0 290.5 123.2 291.2 123.2 291.2 120.4 291.9 120.4 291.9 117.6 292.6 117.6 292.6 114.8 294.0 113.4 294.7 109.2 295.4 109.2 300.3 97.9 301.7 97.2 301.7 95.8 303.1 95.1 304.5 91.6 307.3 89.5 307.3 88.1 308.7 88.1 308.7 86.7 316.5 78.9 317.9 78.9 320.7 75.4 322.1 75.4 322.8 74.0 324.2 74.0 327.0 71.2 329.8 70.5 330.5 69.1 331.9 69.1 336.1 66.3 338.3 66.3 339.7 64.9 341.8 64.9 343.2 63.5 348.1 62.8 350.2 61.4 362.1 60.0 362.1 59.3 374.8 59.3ZM372.2 102.1 372.0 102.8 364.3 103.5 362.8 104.9 360.7 104.9 360.7 105.6 353.7 108.5 346.7 115.5 346.7 116.9 345.3 117.6 345.3 119.0 343.2 121.1 342.5 124.6 341.1 126.0 341.1 128.8 340.4 128.8 340.4 131.6 339.7 131.6 339.7 137.3 339.0 137.3 339.7 140.8 473.2 140.8 472.5 130.2 471.8 130.2 471.1 124.6 470.4 124.6 468.3 119.0 466.2 117.6 466.2 116.2 464.0 114.8 464.0 113.4 460.5 111.3 460.5 109.9 459.1 109.9 457.0 107.8 455.6 107.8 454.9 106.3 452.8 106.3 452.8 105.6 449.3 104.9 447.9 103.5 440.9 102.8 440.9 102.1Z"/><path class="ph" pathLength="1" style="--d:0.10s" fill-rule="evenodd" d="M374.8 58.6 438.0 58.6 438.0 59.3 450.7 59.3 450.7 60.0 456.3 60.0 456.3 60.7 460.5 60.7 460.5 61.4 466.2 62.1 466.2 62.8 470.4 63.5 471.8 64.9 473.9 64.9 475.3 66.3 477.4 66.3 477.4 67.0 484.4 69.8 485.1 71.2 487.9 71.9 491.4 75.4 492.9 75.4 494.3 77.5 495.7 77.5 505.5 87.4 505.5 88.8 508.3 90.9 508.3 92.3 511.1 95.1 511.8 97.9 513.2 98.6 514.6 102.8 516.0 103.5 516.7 107.8 518.2 109.2 518.2 111.3 519.6 112.7 519.6 115.5 521.0 117.6 522.4 128.1 523.1 128.1 523.1 134.5 523.8 134.5 523.8 175.9 511.1 175.9 511.1 176.6 339.0 176.6 339.7 185.8 340.4 185.8 341.1 191.4 342.5 192.8 343.2 196.3 344.6 197.0 346.0 200.5 348.1 201.9 348.1 203.3 352.3 207.5 355.8 208.9 356.5 210.4 357.9 210.4 360.7 212.5 365.0 213.2 365.0 213.9 370.6 214.6 370.6 215.3 379.0 215.3 379.0 216.0 515.3 216.0 511.1 220.2 511.1 221.6 509.7 221.6 509.0 223.7 505.5 227.2 504.1 227.2 504.1 228.6 496.4 235.7 496.4 237.1 477.4 256.0 476.0 256.0 473.2 258.1 469.7 258.1 469.7 258.8 367.1 258.8 367.1 258.1 360.7 258.1 360.7 257.4 349.5 256.0 349.5 255.3 339.0 252.5 337.5 251.1 335.4 251.1 335.4 250.4 329.8 248.3 327.0 245.5 324.2 244.8 323.5 243.4 322.1 243.4 320.0 240.6 318.6 240.6 315.8 237.1 314.4 237.1 310.1 232.8 310.1 231.4 306.6 228.6 306.6 227.2 304.5 225.8 304.5 224.4 301.0 220.9 299.6 216.7 298.2 216.0 298.2 213.9 296.8 213.2 296.8 211.8 295.4 210.4 295.4 208.2 294.7 208.2 294.7 206.1 293.3 204.7 292.6 199.8 291.2 197.7 289.8 185.8 289.1 185.8 289.1 176.6 288.4 176.6 289.1 131.6 289.8 131.6 289.8 126.0 290.5 126.0 290.5 123.2 291.2 123.2 291.2 120.4 291.9 120.4 291.9 117.6 292.6 117.6 292.6 114.8 294.0 113.4 294.7 109.2 295.4 109.2 300.3 97.9 301.7 97.2 301.7 95.8 303.1 95.1 304.5 91.6 307.3 89.5 307.3 88.1 308.7 88.1 308.7 86.7 316.5 78.9 317.9 78.9 320.7 75.4 322.1 75.4 322.8 74.0 324.2 74.0 327.0 71.2 329.8 70.5 330.5 69.1 331.9 69.1 336.1 66.3 338.3 66.3 339.7 64.9 341.8 64.9 343.2 63.5 348.1 62.8 350.2 61.4 362.1 60.0 362.1 59.3 374.8 59.3ZM372.2 102.1 372.0 102.8 364.3 103.5 362.8 104.9 360.7 104.9 360.7 105.6 353.7 108.5 346.7 115.5 346.7 116.9 345.3 117.6 345.3 119.0 343.2 121.1 342.5 124.6 341.1 126.0 341.1 128.8 340.4 128.8 340.4 131.6 339.7 131.6 339.7 137.3 339.0 137.3 339.7 140.8 473.2 140.8 472.5 130.2 471.8 130.2 471.1 124.6 470.4 124.6 468.3 119.0 466.2 117.6 466.2 116.2 464.0 114.8 464.0 113.4 460.5 111.3 460.5 109.9 459.1 109.9 457.0 107.8 455.6 107.8 454.9 106.3 452.8 106.3 452.8 105.6 449.3 104.9 447.9 103.5 440.9 102.8 440.9 102.1Z"/><path class="pb" pathLength="1" style="--d:0.20s" fill-rule="evenodd" d="M511.1 58.6 539.2 58.6 539.2 59.3 578.6 59.3 579.3 58.6 579.3 59.3 580.7 59.3 584.2 62.8 584.2 64.2 589.1 68.4 589.1 69.8 595.5 75.4 595.5 76.8 601.1 81.8 601.1 83.2 613.7 95.8 613.7 97.2 619.3 102.1 619.3 103.5 624.3 107.8 624.3 109.2 625.7 109.2 625.7 110.6 627.1 110.6 627.1 112.0 638.3 123.2 638.3 124.6 639.7 124.6 641.8 122.5 641.8 121.1 675.6 88.1 675.6 86.7 703.0 59.3 707.2 59.3 707.2 58.6 774.7 59.3 774.7 60.7 761.3 73.3 761.3 74.7 759.2 75.4 758.5 77.5 757.1 77.5 757.1 78.9 752.9 81.8 752.9 83.2 751.5 83.2 751.5 84.6 731.8 103.5 731.8 104.9 730.4 104.9 729.0 106.3 729.0 107.8 727.6 107.8 727.6 109.2 705.1 130.9 705.1 132.3 703.7 133.8 702.3 133.8 702.3 135.2 677.7 159.1 678.4 161.9 685.4 168.2 685.4 169.6 691.0 174.5 691.0 175.9 693.1 176.6 693.1 178.0 698.1 182.2 698.1 183.6 711.4 197.0 711.4 198.4 717.0 203.3 717.0 204.7 719.1 205.4 719.1 206.8 732.5 220.2 732.5 221.6 733.9 221.6 733.9 223.0 740.2 228.6 740.2 230.0 741.6 230.0 741.6 231.4 747.2 236.4 747.2 237.8 755.7 245.5 755.7 246.9 761.3 251.8 761.3 253.2 765.5 256.7 766.2 258.8 696.7 258.8 689.6 251.8 689.6 250.4 681.2 242.7 681.2 241.3 674.2 234.9 674.2 233.5 664.3 224.4 664.3 223.0 656.6 216.0 656.6 214.6 650.3 208.9 650.3 207.5 644.6 202.6 644.6 201.2 638.3 194.9 636.9 194.9 636.9 196.3 628.5 204.7 627.1 204.7 627.1 206.1 625.0 208.2 623.6 208.2 623.6 209.7 595.5 237.1 595.5 238.5 594.1 238.5 594.1 239.9 575.1 258.8 505.5 258.8 505.5 257.4 522.4 240.6 522.4 239.2 523.8 239.2 527.3 235.7 527.3 234.2 550.5 211.8 550.5 210.4 561.0 200.5 561.0 199.1 600.4 159.8 600.4 158.4 596.2 154.8 596.2 153.4 582.1 139.4 582.1 138.0 576.5 133.1 576.5 131.6 570.9 126.7 570.9 125.3 563.8 119.0 563.8 117.6 562.4 117.6 562.4 116.2 556.1 110.6 556.1 109.2 551.2 104.9 551.2 103.5 546.3 99.3 546.3 97.9 544.9 97.9 544.9 96.5 537.8 90.2 537.8 88.8 531.5 83.2 531.5 81.8 519.6 69.8 519.6 68.4 512.5 62.1 512.5 60.7 511.1 60.7Z"/><path class="ph" pathLength="1" style="--d:0.20s" fill-rule="evenodd" d="M511.1 58.6 539.2 58.6 539.2 59.3 578.6 59.3 579.3 58.6 579.3 59.3 580.7 59.3 584.2 62.8 584.2 64.2 589.1 68.4 589.1 69.8 595.5 75.4 595.5 76.8 601.1 81.8 601.1 83.2 613.7 95.8 613.7 97.2 619.3 102.1 619.3 103.5 624.3 107.8 624.3 109.2 625.7 109.2 625.7 110.6 627.1 110.6 627.1 112.0 638.3 123.2 638.3 124.6 639.7 124.6 641.8 122.5 641.8 121.1 675.6 88.1 675.6 86.7 703.0 59.3 707.2 59.3 707.2 58.6 774.7 59.3 774.7 60.7 761.3 73.3 761.3 74.7 759.2 75.4 758.5 77.5 757.1 77.5 757.1 78.9 752.9 81.8 752.9 83.2 751.5 83.2 751.5 84.6 731.8 103.5 731.8 104.9 730.4 104.9 729.0 106.3 729.0 107.8 727.6 107.8 727.6 109.2 705.1 130.9 705.1 132.3 703.7 133.8 702.3 133.8 702.3 135.2 677.7 159.1 678.4 161.9 685.4 168.2 685.4 169.6 691.0 174.5 691.0 175.9 693.1 176.6 693.1 178.0 698.1 182.2 698.1 183.6 711.4 197.0 711.4 198.4 717.0 203.3 717.0 204.7 719.1 205.4 719.1 206.8 732.5 220.2 732.5 221.6 733.9 221.6 733.9 223.0 740.2 228.6 740.2 230.0 741.6 230.0 741.6 231.4 747.2 236.4 747.2 237.8 755.7 245.5 755.7 246.9 761.3 251.8 761.3 253.2 765.5 256.7 766.2 258.8 696.7 258.8 689.6 251.8 689.6 250.4 681.2 242.7 681.2 241.3 674.2 234.9 674.2 233.5 664.3 224.4 664.3 223.0 656.6 216.0 656.6 214.6 650.3 208.9 650.3 207.5 644.6 202.6 644.6 201.2 638.3 194.9 636.9 194.9 636.9 196.3 628.5 204.7 627.1 204.7 627.1 206.1 625.0 208.2 623.6 208.2 623.6 209.7 595.5 237.1 595.5 238.5 594.1 238.5 594.1 239.9 575.1 258.8 505.5 258.8 505.5 257.4 522.4 240.6 522.4 239.2 523.8 239.2 527.3 235.7 527.3 234.2 550.5 211.8 550.5 210.4 561.0 200.5 561.0 199.1 600.4 159.8 600.4 158.4 596.2 154.8 596.2 153.4 582.1 139.4 582.1 138.0 576.5 133.1 576.5 131.6 570.9 126.7 570.9 125.3 563.8 119.0 563.8 117.6 562.4 117.6 562.4 116.2 556.1 110.6 556.1 109.2 551.2 104.9 551.2 103.5 546.3 99.3 546.3 97.9 544.9 97.9 544.9 96.5 537.8 90.2 537.8 88.8 531.5 83.2 531.5 81.8 519.6 69.8 519.6 68.4 512.5 62.1 512.5 60.7 511.1 60.7Z"/><path class="pb" pathLength="1" style="--d:0.30s" fill-rule="evenodd" d="M816.1 57.9 922.2 57.9 922.2 58.6 937.0 59.3 937.0 60.0 949.6 62.1 949.6 62.8 955.3 64.2 959.5 67.0 961.6 67.0 962.3 68.4 966.5 69.8 967.2 71.2 970.7 72.6 972.1 74.7 973.5 74.7 974.9 76.8 976.3 76.8 982.7 83.2 982.7 84.6 987.6 89.5 987.6 90.9 990.4 93.7 992.5 99.3 993.9 100.0 993.9 102.1 995.3 103.5 995.3 105.6 996.0 105.6 996.0 107.8 996.7 107.8 996.7 109.9 998.1 112.0 999.5 123.9 1000.2 123.9 1000.2 258.8 948.2 258.8 948.2 239.2 939.8 247.6 938.4 247.6 937.0 249.7 932.8 251.1 932.1 252.5 927.1 253.9 925.7 255.3 919.4 256.7 919.4 257.4 911.7 258.1 911.7 258.8 816.1 258.8 816.1 258.1 811.9 258.1 811.9 257.4 803.5 256.0 802.1 254.6 800.0 254.6 800.0 253.9 794.3 251.8 793.6 250.4 790.8 249.7 787.3 246.2 785.9 246.2 776.8 237.1 776.8 235.7 774.7 234.2 774.0 231.4 772.5 230.7 771.8 227.9 770.4 227.2 770.4 225.1 769.7 225.1 769.7 223.0 767.6 220.2 767.6 217.4 766.9 217.4 766.9 214.6 766.2 214.6 765.5 206.1 764.8 206.1 765.5 187.9 766.2 187.9 766.2 184.4 766.9 184.4 766.9 181.5 767.6 181.5 768.3 177.3 769.7 175.9 769.7 173.8 770.4 173.8 771.1 171.0 772.5 170.3 773.2 167.5 774.7 166.8 774.7 165.4 777.5 163.3 777.5 161.9 785.2 154.1 786.6 154.1 788.0 152.0 789.4 152.0 792.2 149.2 793.6 149.2 793.6 148.5 795.0 148.5 799.3 145.7 801.4 145.7 802.1 144.3 807.0 143.6 807.0 142.9 809.1 142.9 811.2 141.5 820.3 140.8 820.3 140.1 828.1 140.1 828.1 139.4 948.2 139.4 948.2 128.8 947.5 128.8 946.8 123.2 946.1 123.2 945.4 119.7 944.7 119.7 944.0 116.9 942.6 116.2 942.6 114.8 940.5 113.4 940.5 112.0 937.7 109.2 936.3 109.2 932.8 105.6 931.4 105.6 927.1 102.8 922.2 102.1 922.2 101.4 918.0 101.4 918.0 100.7 768.3 100.7 768.3 99.3 777.5 90.9 777.5 89.5 778.9 89.5 780.3 88.1 780.3 86.7 781.7 86.7 783.1 85.3 783.1 83.9 794.3 73.3 794.3 71.9 804.9 61.4 806.3 61.4 809.1 59.3 811.2 59.3 811.2 58.6 816.1 58.6ZM840.2 174.5 840.0 175.2 831.6 175.9 831.6 176.6 829.5 176.6 829.5 177.3 825.3 178.7 823.8 180.8 822.4 180.8 821.0 182.2 821.0 183.6 818.2 186.5 816.8 192.1 816.1 192.1 816.1 203.3 816.8 203.3 816.8 205.4 817.5 205.4 818.9 209.7 820.3 210.4 820.3 211.8 823.8 215.3 825.3 215.3 825.3 216.0 826.7 216.0 830.9 218.8 837.2 219.5 837.2 220.2 913.8 220.2 913.8 219.5 922.9 218.8 922.9 218.1 925.0 218.1 926.4 216.7 928.6 216.7 928.6 216.0 932.8 214.6 934.2 212.5 935.6 212.5 940.5 207.5 940.5 206.1 942.6 204.7 942.6 203.3 944.0 202.6 944.0 201.2 945.4 199.8 945.4 197.7 946.1 197.7 946.8 193.5 947.5 193.5 947.5 189.3 948.2 189.3 948.2 174.5Z"/><path class="ph" pathLength="1" style="--d:0.30s" fill-rule="evenodd" d="M816.1 57.9 922.2 57.9 922.2 58.6 937.0 59.3 937.0 60.0 949.6 62.1 949.6 62.8 955.3 64.2 959.5 67.0 961.6 67.0 962.3 68.4 966.5 69.8 967.2 71.2 970.7 72.6 972.1 74.7 973.5 74.7 974.9 76.8 976.3 76.8 982.7 83.2 982.7 84.6 987.6 89.5 987.6 90.9 990.4 93.7 992.5 99.3 993.9 100.0 993.9 102.1 995.3 103.5 995.3 105.6 996.0 105.6 996.0 107.8 996.7 107.8 996.7 109.9 998.1 112.0 999.5 123.9 1000.2 123.9 1000.2 258.8 948.2 258.8 948.2 239.2 939.8 247.6 938.4 247.6 937.0 249.7 932.8 251.1 932.1 252.5 927.1 253.9 925.7 255.3 919.4 256.7 919.4 257.4 911.7 258.1 911.7 258.8 816.1 258.8 816.1 258.1 811.9 258.1 811.9 257.4 803.5 256.0 802.1 254.6 800.0 254.6 800.0 253.9 794.3 251.8 793.6 250.4 790.8 249.7 787.3 246.2 785.9 246.2 776.8 237.1 776.8 235.7 774.7 234.2 774.0 231.4 772.5 230.7 771.8 227.9 770.4 227.2 770.4 225.1 769.7 225.1 769.7 223.0 767.6 220.2 767.6 217.4 766.9 217.4 766.9 214.6 766.2 214.6 765.5 206.1 764.8 206.1 765.5 187.9 766.2 187.9 766.2 184.4 766.9 184.4 766.9 181.5 767.6 181.5 768.3 177.3 769.7 175.9 769.7 173.8 770.4 173.8 771.1 171.0 772.5 170.3 773.2 167.5 774.7 166.8 774.7 165.4 777.5 163.3 777.5 161.9 785.2 154.1 786.6 154.1 788.0 152.0 789.4 152.0 792.2 149.2 793.6 149.2 793.6 148.5 795.0 148.5 799.3 145.7 801.4 145.7 802.1 144.3 807.0 143.6 807.0 142.9 809.1 142.9 811.2 141.5 820.3 140.8 820.3 140.1 828.1 140.1 828.1 139.4 948.2 139.4 948.2 128.8 947.5 128.8 946.8 123.2 946.1 123.2 945.4 119.7 944.7 119.7 944.0 116.9 942.6 116.2 942.6 114.8 940.5 113.4 940.5 112.0 937.7 109.2 936.3 109.2 932.8 105.6 931.4 105.6 927.1 102.8 922.2 102.1 922.2 101.4 918.0 101.4 918.0 100.7 768.3 100.7 768.3 99.3 777.5 90.9 777.5 89.5 778.9 89.5 780.3 88.1 780.3 86.7 781.7 86.7 783.1 85.3 783.1 83.9 794.3 73.3 794.3 71.9 804.9 61.4 806.3 61.4 809.1 59.3 811.2 59.3 811.2 58.6 816.1 58.6ZM840.2 174.5 840.0 175.2 831.6 175.9 831.6 176.6 829.5 176.6 829.5 177.3 825.3 178.7 823.8 180.8 822.4 180.8 821.0 182.2 821.0 183.6 818.2 186.5 816.8 192.1 816.1 192.1 816.1 203.3 816.8 203.3 816.8 205.4 817.5 205.4 818.9 209.7 820.3 210.4 820.3 211.8 823.8 215.3 825.3 215.3 825.3 216.0 826.7 216.0 830.9 218.8 837.2 219.5 837.2 220.2 913.8 220.2 913.8 219.5 922.9 218.8 922.9 218.1 925.0 218.1 926.4 216.7 928.6 216.7 928.6 216.0 932.8 214.6 934.2 212.5 935.6 212.5 940.5 207.5 940.5 206.1 942.6 204.7 942.6 203.3 944.0 202.6 944.0 201.2 945.4 199.8 945.4 197.7 946.1 197.7 946.8 193.5 947.5 193.5 947.5 189.3 948.2 189.3 948.2 174.5Z"/></svg><i class="sp-sweep"></i><i class="sp-tick" style="left:35%;--t:2.75s"></i><i class="sp-tick" style="left:43%;--t:2.82s"></i><i class="sp-tick" style="left:50%;--t:2.9s"></i><i class="sp-tick" style="left:57%;--t:2.98s"></i><i class="sp-tick" style="left:65%;--t:3.06s"></i></div><i class="ln h1"></i><i class="ln h2"></i><i class="ln v v1"></i><i class="ln v v2"></i></div>
 <div id="login" hidden></div>
 <div id="app" hidden>
-  <header id="topbar"><button class="ib" data-act="menu" aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="brand"><img data-logo alt="NEXA"></div><div class="grow"></div><button class="ib" id="bell" data-act="bell" aria-label="Notifications"></button><button class="ib" id="prof" data-act="profile" aria-label="Profile"></button></header>
+  <header id="topbar"><button class="ib" data-act="menu" aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="brand"><img data-logo data-brand="logo" alt="NEXA"></div><div class="grow"></div><button class="ib" id="bell" data-act="bell" aria-label="Notifications"></button><button class="ib" id="prof" data-act="profile" aria-label="Profile"></button></header>
   <main id="main"></main>
   <nav id="bnav"></nav>
 </div>
@@ -340,8 +368,8 @@ const IC = {
   chev: 'M9 18l6-6-6-6', userplus: 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8M19 8v6M22 11h-6', moon: 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z', sun: 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4', gear: 'M15 12a3 3 0 11-6 0 3 3 0 016 0zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z', check: 'M20 6L9 17l-5-5', brief: 'M3 7h18v13H3zM8 7V4h8v3M3 13h18',
 };
 const ic = (n, s) => `<svg class="i" viewBox="0 0 24 24"${s ? ` style="width:${s}px;height:${s}px"` : ''}><path d="${IC[n]}"/></svg>`;
-const ROBOT = (s) => `<img src="${ROBOT_SRC}" alt="" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;display:block">`;
-const logoImg = (h) => `<img src="${LOGO}" alt="NEXA" style="height:${h}px;width:auto;display:block">`;
+const ROBOT = (s) => `<img src="${robotSrc()}" data-brand="robot" alt="" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;display:block">`;
+const logoImg = (h) => `<img src="${logoSrc()}" data-brand="logo" alt="NEXA" style="height:${h}px;width:auto;display:block">`;
 const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso).getTime()) / 6e4); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
 let toastT;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
@@ -445,11 +473,6 @@ async function loadLegal() {
 const legalPages = () => Object.values({ ...Object.fromEntries(Object.entries(LEGAL_DEFAULT).map(([k, v]) => [k, { slug: k, ...v, updated_at: null }])), ...(S.legal || {}) });
 
 async function seedLegal() { if (!S.owner) return; const miss = Object.keys(LEGAL_DEFAULT).filter((k) => !S.legal[k]); if (!miss.length) return; try { await db('legal_pages?on_conflict=slug', { method: 'POST', headers: { Prefer: 'return=minimal,resolution=ignore-duplicates' }, body: JSON.stringify(miss.map((k) => ({ slug: k, title: LEGAL_DEFAULT[k].title, body: LEGAL_DEFAULT[k].body }))) }); await loadLegal(); } catch (e) {} }
-async function pollChat() {
-  if (document.hidden || S.busy || !S.uid) return;
-  try { const rows = (await db('chat_messages?select=role,content,created_at&order=created_at.desc&limit=60')).reverse(), last = rows.length ? rows[rows.length - 1] : null;
-    if (last && last.created_at !== S.lastSeenAt) { S.chat = rows; S.lastSeenAt = last.created_at; if (S.tab === 'chat') paintChat(); else if (last.role === 'assistant') { S.chatUnread = true; chatDot(); } } } catch (e) {}
-}
 function chatDot() { const b = $('#bnav [data-v=chat]'); if (b) { b.querySelector('.dot')?.remove(); if (S.chatUnread) b.insertAdjacentHTML('beforeend', '<i class="dot" style="position:absolute;top:8px;margin-left:16px"></i>'); } $('#fab')?.classList.toggle('unread', S.chatUnread); }
 function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('nexa.theme', t); document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#f4f4f4' : '#050505'); }
 const md = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[-•] (.+)$/gm, '• $1');
@@ -627,7 +650,7 @@ function loginView(err, msg) {
     forgot: `<p class="sm" style="margin-bottom:12px">Enter your email and we will send a code to reset your password.</p>${em}<button class="btn p w big" style="margin-top:14px" data-act="forgot">Send code</button><br>${back}`,
     reset: `<p class="sm" style="margin-bottom:12px">Enter the code sent to <b>${e}</b> and choose a new password.</p><div class="fld"><input id="lg-c" inputmode="numeric" maxlength="8" placeholder="Code" autocomplete="one-time-code"></div><div class="fld" style="margin-top:10px"><input id="lg-p" type="password" placeholder="New password (min 8 characters)" autocomplete="new-password"></div><button class="btn p w big" style="margin-top:14px" data-act="reset">Reset password</button><button class="link" data-act="forgot" style="margin-top:12px">Resend code</button><br>${back}`,
   };
-  $('#login').innerHTML = `<div class="lg-wrap"><p class="lg-w">Welcome to</p><img id="lg-logo" src="${LOGO}" alt="NEXA"><p class="lg-by">Powered By - Jangid Cuts</p>
+  $('#login').innerHTML = `<div class="lg-wrap"><p class="lg-w">Welcome to</p><img id="lg-logo" src="${logoSrc()}" data-brand="logo" alt="NEXA"><p class="lg-by">Powered By - Jangid Cuts</p>
   <div class="lg-form"><p class="err" style="margin-bottom:12px" id="lg-err">${err ? esc(friendly(err)) : esc(msg || '')}</p>${forms[m]}
   <p class="mu xs" style="margin-top:18px"><button class="link" data-act="pubpage" data-a="privacy">Privacy Policy</button> · <button class="link" data-act="pubpage" data-a="terms">Terms of Service</button></p></div></div>`;
 }
@@ -759,7 +782,7 @@ Object.assign(IC, {
   film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4', power: 'M18.4 6.6a9 9 0 11-12.8 0M12 2v10', image: 'M3 3h18v18H3zM8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3M21 15l-5-5L5 21',
   play: 'M6 4l14 8-14 8z', upload: 'M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12', target: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 18a6 6 0 100-12 6 6 0 000 12zM12 14a2 2 0 100-4 2 2 0 000 4', ext: 'M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3',
 });
-let S = { tab: 'dash', stack: [], inboxTab: 'clients', ls: '', lf: 'all', chat: [], prospects: [], services: [], keywords: [], lessons: [], integrations: [], allowed: [], activity: [], notifs: [], msgs: {}, chatUnread: false, lastSeenAt: '', prof: null, legal: {}, settings: {}, owner: false, uid: '', email: '', busy: false, searching: false, lang: localStorage.getItem('nexa.lang') || 'hi-IN',
+let S = { tab: 'dash', stack: [], inboxTab: 'clients', ls: '', lf: 'all', chat: [], draft: [], up: false, prospects: [], services: [], keywords: [], lessons: [], integrations: [], allowed: [], activity: [], notifs: [], msgs: {}, chatUnread: false, lastSeenAt: '', prof: null, legal: {}, settings: {}, owner: false, uid: '', email: '', busy: false, searching: false, lang: localStorage.getItem('nexa.lang') || 'hi-IN',
   status: null, configured: {}, running: false, runBusy: false, todayOut: [], posts: [], icon: '', users: null, blocked: '', svcErr: false, newTgt: 20, mastoTok: false,
   cp: { files: [], note: '', plats: [], post: null, drafts: null, results: null, step: 'pick', busy: '' } };
 const connOf = (p) => S.integrations.find((i) => i.platform === p);
@@ -779,19 +802,19 @@ const isInterested = (p) => stOf(p) === 'interested' || p.interest === 'Interest
 async function loadAll() {
   const q = (p) => db(p).catch((e) => { toast(e.message); return null; });
   const quiet = (p) => db(p).catch(() => null);
-  const [prof, set, kw, les, int, pr, ch, act, nt, out, sv, icon] = await Promise.all([
+  const [prof, set, kw, les, int, pr, ch, act, nt, out, sv, brand] = await Promise.all([
     q(`profiles?id=eq.${S.uid}&select=*`), q(`settings?user_id=eq.${S.uid}&select=*`), q('keywords?select=*&order=created_at.asc'), q('lessons?select=*&active=eq.true&order=created_at.asc'),
-    q('integrations?select=*'), q('prospects?select=*&order=last_activity.desc&limit=500'), q('chat_messages?select=role,content,created_at&order=created_at.desc&limit=60'), quiet('activity_log?select=*&order=created_at.desc&limit=6'),
+    q('integrations?select=*'), q('prospects?select=*&order=last_activity.desc&limit=500'), chatRows(), quiet('activity_log?select=*&order=created_at.desc&limit=6'),
     q('notifications?select=*&order=created_at.desc&limit=50'),
     quiet(`messages?select=prospect_id,service,kind&direction=eq.out&created_at=gte.${dayStart()}`),
     db('services?select=*&order=created_at.asc').then((r) => { S.svcErr = false; return r; }).catch(() => { S.svcErr = true; return null; }),
-    quiet('app_config?key=eq.ai_icon&select=value'),
+    quiet('app_config?key=in.(logo_url,robot_icon_url,ai_icon)&select=key,value'),
   ]);
   if (prof) { S.blocked = !prof[0] ? 'This account is not allowed on NEXA.' : prof[0].blocked ? 'Your access has been paused by the owner.' : ''; if (prof[0]) S.owner = !!prof[0].is_owner; }
   if (set?.[0]) S.settings = set[0];
   if (kw) S.keywords = kw; if (les) S.lessons = les; if (int) S.integrations = int; if (pr) S.prospects = pr; if (act) S.activity = act; if (nt) S.notifs = nt; if (sv) S.services = sv; if (out) S.todayOut = out;
-  if (ch) { S.chat = ch.reverse(); S.lastSeenAt = S.chat.length ? S.chat[S.chat.length - 1].created_at : ''; }
-  if (icon) { S.icon = icon[0]?.value?.data_url || ''; fabIcon(); }
+  if (ch) setChat(ch);
+  if (brand) applyBrand(brand);
   if (S.owner) { const [al, po] = await Promise.all([q('allowed_emails?select=*&order=added_at.asc'), quiet('studio_posts?select=*&order=created_at.desc&limit=10')]); if (al) S.allowed = al; if (po) S.posts = po; }
   await Promise.all([loadLegal(), loadStatus(), loadExtra()]);
 }
@@ -815,6 +838,32 @@ function rep() {
   };
 }
 
+/* ---------- chat history and app images ---------- */
+// Chat history comes from the backend (it has the pictures, with short-lived links). An older backend gets the plain text rows.
+const normMsg = (m) => ({ id: m.id || '', role: m.role, content: m.content || '', created_at: m.created_at, images: Array.isArray(m.images) ? m.images.map((i) => ({ path: i.path || '', url: i.url || null })) : [] });
+async function chatRows() {
+  try { const r = await fn('chat_history'); return (r.messages || []).map(normMsg); }
+  catch (e) {
+    try { return (await db('chat_messages?select=role,content,created_at&order=created_at.desc&limit=60')).reverse().map(normMsg); } catch (x) { return null; }
+  }
+}
+function setChat(rows) { S.chat = rows; S.lastSeenAt = rows.length ? rows[rows.length - 1].created_at : ''; }
+// Owner-changed logo and AI button icon. The public links are kept in localStorage so the login screen can show them (it cannot read app_config yet).
+const BRAND = (() => { try { const b = JSON.parse(localStorage.getItem('nexa.brand') || '{}'); return { logo: b.logo || '', robot: b.robot || '' }; } catch (e) { return { logo: '', robot: '' }; } })();
+const logoSrc = () => BRAND.logo || LOGO;
+const robotSrc = () => BRAND.robot || S.icon || ROBOT_SRC;
+function saveBrand() { try { localStorage.setItem('nexa.brand', JSON.stringify({ logo: BRAND.logo, robot: BRAND.robot })); } catch (e) {} }
+function brandApply() {
+  document.querySelectorAll('img[data-brand]').forEach((i) => { const want = i.dataset.brand === 'logo' ? logoSrc() : robotSrc(); if (i.getAttribute('src') !== want) i.src = want; });
+}
+// rows: app_config rows for logo_url, robot_icon_url and ai_icon. A missing row means the built-in image.
+function applyBrand(rows) {
+  const v = (k) => rows.find((r) => r.key === k)?.value || {};
+  S.icon = v('ai_icon').data_url || '';
+  BRAND.logo = v('logo_url').url || ''; BRAND.robot = v('robot_icon_url').url || '';
+  saveBrand(); brandApply();
+}
+
 /* ---------- shared bits ---------- */
 const INTERESTS = ['Interested', 'Undecided', 'Not Interested', 'No Reply Yet', 'Irrelevant', 'Unclassified'];
 const BADGE = { Interested: 'ok', interested: 'ok', connected: 'ok', Owner: 'ok', Posted: 'ok', Replied: 'demo', replied: 'demo', Running: 'ok', error: 'warn', Error: 'warn', Blocked: 'warn', Failed: 'warn' };
@@ -825,7 +874,7 @@ const bar = (v, t) => `<div class="bar ${t && v >= t ? 'done' : ''}"><i style="w
 const setupNote = '<div class="card"><p class="sm"><b>One setup step left.</b> Run the database setup file from the setup guide, then reload.</p></div>';
 const stBadge = (p) => { const s = stOf(p); return badge(STATUS[s] || s, s === 'interested' ? 'ok' : s === 'replied' ? 'demo' : ''); };
 const sec = (t, extra = '') => `<div class="sec"><h2>${t}</h2>${extra}</div>`;
-const fabImg = () => S.icon || ROBOT_SRC;
+const fabImg = () => robotSrc();
 
 /* ---------- dashboard ---------- */
 function dashView() {
@@ -1068,7 +1117,7 @@ function fabShow() {
   f.classList.toggle('unread', S.chatUnread);
   if (on && !was) fabDefault(); // coming back to Dashboard always resets to the default spot
 }
-function fabIcon() { const i = $('#fab img'); if (i && i.getAttribute('src') !== fabImg()) i.src = fabImg(); }
+function fabIcon() { brandApply(); }
 const FAB_W = 58;
 // Default spot: bottom-right, a little above the bottom nav (Studio button).
 function fabDefault() {
@@ -1081,7 +1130,7 @@ function fabDefault() {
 }
 function fabInit() {
   const f = document.createElement('button'); f.id = 'fab'; f.hidden = true; f.setAttribute('aria-label', 'Chat with NEXA');
-  f.innerHTML = `<img src="${esc(fabImg())}" alt="" style="width:58px;height:58px;border-radius:50%;object-fit:cover;display:block;pointer-events:none">`; document.body.appendChild(f);
+  f.innerHTML = `<img data-brand="robot" src="${esc(fabImg())}" alt="" style="width:58px;height:58px;border-radius:50%;object-fit:cover;display:block;pointer-events:none">`; document.body.appendChild(f);
   try { localStorage.removeItem('nexa.fab'); } catch (e) { /* ignore */ } // position is never remembered
   fabDefault();
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1130,6 +1179,7 @@ function copyText(t) {
 /* Message box (and the NEXA instruction box): grows with the text, typed or dictated, so every line can be seen.
  * It stops at 40% of the screen height and then scrolls inside. It goes back to one line when the text is cleared or sent. */
 function growBox(t) {
+  if (t && t.id === 'ctext') syncComposer();
   if (!t || !t.isConnected) return;
   t.style.height = 'auto';
   t.style.overflowY = 'hidden';
@@ -1144,7 +1194,13 @@ addEventListener('resize', () => document.querySelectorAll('textarea[data-grow]'
 function chatView() {
   const last = S.chat.length - 1;
   const msgs = S.chat.map((m, i) => {
-    if (m.role === 'user') return `<div class="cm u">${esc(m.content)}</div>`;
+    if (m.role === 'user') {
+      const pics = m.images || [];
+      const grid = pics.length ? `<div class="cimgs n${Math.min(pics.length, 4)}">${pics.map((p) => (p.url
+        ? `<button class="cimg" data-act="pic" data-u="${esc(p.url)}" aria-label="Enlarge picture"><img data-pic src="${esc(p.url)}" alt=""></button>`
+        : '<div class="cimg gone"><span>Image expired</span></div>')).join('')}</div>` : '';
+      return `<div class="cm u">${grid}${m.content ? esc(m.content) : ''}</div>`;
+    }
     const on = (f) => (m.fb === f ? ' on' : '');
     const bar = `<div class="acts">
       <button data-act="copy" data-i="${i}" aria-label="Copy" title="Copy">${ic('copy', 16)}</button>
@@ -1158,10 +1214,14 @@ function chatView() {
   const empty = `<div class="empty"><div class="ico" style="width:auto;padding:0 16px;border-radius:14px">${logoImg(16)}</div><p>NEXA is ready.</p><p class="sm mu">Ask about your clients, your leads, or what to post next. You can write in English, Hindi or Hinglish.</p></div>`;
   return `<div class="chatwrap"><div class="cmsgs" id="cmsgs">${msgs || empty}${S.busy ? '<div class="typing"><i></i><i></i><i></i></div>' : ''}</div>
   <div class="mstat${micOn ? ' on' : ''}" id="micst" aria-live="polite">${micStatusText()}</div>
-  <div class="cin">${micLangBtn()}
+  <div class="cbox">
+  <div class="ctray" id="ctray"${S.draft.length ? '' : ' hidden'}>${trayHtml()}</div>
+  <div class="cin">
+  <button class="ib" id="cattach" data-act="attach" aria-label="Attach pictures" title="Attach pictures"${attachOff() ? ' disabled' : ''}>${ic('clip', 20)}</button>
+  ${micLangBtn()}
   <button class="ib${micOn ? ' rec' : ''}" id="micb" data-act="mic" aria-label="${micOn ? 'Stop listening' : 'Start listening'}" aria-pressed="${micOn}">${ic('mic', 20)}</button>
   <textarea id="ctext" data-grow rows="1" placeholder="Message NEXA…" aria-label="Message"></textarea>
-  <button class="ib p" data-act="send" aria-label="Send">${ic('send', 20)}</button></div></div>`;
+  <button class="ib p" id="csend" data-act="send" aria-label="Send"${sendOff() ? ' disabled' : ''}>${ic('send', 20)}</button></div></div></div>`;
 }
 function paintChat() {
   const w = $('.chatwrap'); if (!w) return;
@@ -1181,15 +1241,118 @@ function chatErr(e) {
   if (/^Backend error/.test(m) || m.length > 300) return 'AI could not answer right now. Please try again.';
   return m;
 }
+/* ---------- pictures in chat: up to 4 per message, resized on the phone, uploaded before the message is sent ---------- */
+Object.assign(IC, { clip: 'M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5' });
+const PIC_MAX = 4, PIC_SIDE = 1600, PIC_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const attachOff = () => S.up || S.draft.length >= PIC_MAX;
+const sendOff = () => S.up || (!($('#ctext')?.value || '').trim() && !S.draft.length);
+// The picture tray: thumbnails with a remove button, and a sending state while the pictures upload.
+function trayHtml() {
+  return S.draft.map((p, i) => `<div class="th${p.st === 'up' ? ' up' : ''}"><img src="${esc(p.url)}" alt="Picture ${i + 1}">${p.st === 'up' ? '<span class="thb">Sending</span>' : ''}<button class="thx" data-act="picrm" data-i="${i}" aria-label="Remove picture"${S.up ? ' disabled' : ''}>&times;</button></div>`).join('');
+}
+// Updates only the tray and the buttons, so the chat and the typed text stay as they are.
+function syncComposer() {
+  const t = $('#ctray'); if (t) { t.hidden = !S.draft.length; t.innerHTML = trayHtml(); }
+  const a = $('#cattach'); if (a) a.disabled = attachOff();
+  const s = $('#csend'); if (s) s.disabled = sendOff();
+}
+// Resizes a picture to at most 1600 px on the long side, JPEG at quality 0.85.
+async function shrinkPic(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; img.alt = ''; await img.decode();
+    const W = img.naturalWidth, H = img.naturalHeight, k = Math.min(1, PIC_SIDE / Math.max(W, H));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    return await canvasBlob(c, 'image/jpeg', 0.85);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function addPics(files) {
+  const room = PIC_MAX - S.draft.length;
+  if (files.length > room) toast('Up to 4 pictures per message');
+  for (const f of files.slice(0, Math.max(0, room))) {
+    if (f.type && !PIC_TYPES.includes(f.type)) { toast('Use a JPG, PNG or WEBP picture'); continue; }
+    try { const blob = await shrinkPic(f); S.draft.push({ blob, url: URL.createObjectURL(blob), path: '', st: 'ready' }); }
+    catch (e) { toast('This picture could not be opened. Try another one.'); }
+    syncComposer();
+  }
+}
+async function uploadPic(p) {
+  if (p.path) return p.path;
+  const tok = await Auth.token();
+  const path = `${S.uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-pic.jpg`;
+  const r = await fetch(`${CFG.URL}/storage/v1/object/chat-images/${path}`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, apikey: CFG.KEY, 'Content-Type': 'image/jpeg', 'x-upsert': 'false' }, body: p.blob, signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error('Picture upload failed');
+  p.path = path; return path;
+}
 async function send(text, regen) {
   growBox($('#ctext'));  // the box was just cleared by the send button or Enter
-  text = (text || '').trim(); if (!text || S.busy) return;
+  text = (text || '').trim();
+  const pics = regen ? [] : S.draft.slice();
+  if ((!text && !pics.length) || S.busy || S.up) return;
   micReset();  // a sent message ends listening and drops any late speech
-  if (!regen) S.chat.push({ role: 'user', content: text });
+  let paths = [];
+  if (pics.length) {
+    S.up = true; pics.forEach((p) => (p.st = 'up')); syncComposer();
+    try {
+      paths = await Promise.all(pics.map(async (p) => { const path = await uploadPic(p); p.st = 'done'; syncComposer(); return path; }));
+    } catch (e) {
+      S.up = false; pics.forEach((p) => { if (p.st !== 'done') p.st = 'ready'; }); syncComposer();
+      const t = $('#ctext'); if (t && !t.value) { t.value = text; growBox(t); }
+      return toast('Pictures could not be sent. Please try again.');
+    }
+    S.up = false; S.draft = []; syncComposer();
+  }
+  if (!regen) S.chat.push({ role: 'user', content: text, images: pics.map((p) => ({ path: p.path, url: p.url })) });
   S.busy = true; paintChat();
-  try { const r = await fn('chat', { text }); S.chat.push({ role: 'assistant', content: r.reply, err: !!r.failed }); }
+  try { const body = { text }; if (paths.length) body.images = paths; const r = await fn('chat', body); S.chat.push({ role: 'assistant', content: r.reply, err: !!r.failed }); }
   catch (e) { S.chat.push({ role: 'assistant', content: chatErr(e), err: true }); }
-  S.busy = false; paintChat(); loadAll().then(() => { if (S.tab !== 'chat') render(); });
+  S.busy = false; paintChat(); loadAll().then(() => { if (S.tab === 'chat') paintChat(); else render(); }).catch(() => {});
+}
+// Sending reads the text box here (the box is cleared), so the text is not lost when pictures fail.
+A.send = () => {
+  if (S.busy) return;
+  const t = $('#ctext'); const v = t ? t.value : '';
+  if (!v.trim() && !S.draft.length) return;
+  if (t) { t.value = ''; growBox(t); }
+  send(v);
+};
+A.attach = () => {
+  if (attachOff()) return;
+  let f = $('#cat-f');
+  if (!f) {
+    f = document.createElement('input'); f.type = 'file'; f.id = 'cat-f'; f.accept = 'image/*'; f.multiple = true; f.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px;top:0';
+    f.addEventListener('change', () => { const picked = [...f.files]; f.value = ''; if (picked.length) addPics(picked); });
+    document.body.appendChild(f);
+  }
+  f.value = ''; f.click();
+};
+A.picrm = (d) => { const p = S.draft.splice(+d.i, 1)[0]; if (p) URL.revokeObjectURL(p.url); syncComposer(); };
+A.pic = (d) => {
+  if (!d.u) return;
+  const ov = document.createElement('div'); ov.className = 'pic-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Picture');
+  ov.innerHTML = `<img src="${esc(d.u)}" alt="">`; ov.addEventListener('click', () => ov.remove()); document.body.appendChild(ov);
+};
+// A picture that can no longer be loaded (deleted after 15 days) shows a grey placeholder. A stale app image falls back to the built-in one.
+document.addEventListener('error', (e) => {
+  const t = e.target; if (!t || t.tagName !== 'IMG') return;
+  if (t.hasAttribute('data-pic')) { const w = t.parentElement; w.classList.add('gone'); w.removeAttribute('data-act'); w.innerHTML = '<span>Image expired</span>'; return; }
+  const k = t.dataset.brand;
+  if (k === 'logo' && BRAND.logo) { BRAND.logo = ''; saveBrand(); brandApply(); }
+  if (k === 'robot' && BRAND.robot) { BRAND.robot = ''; saveBrand(); brandApply(); }
+}, true);
+
+/* Chat poll: a cheap check of the newest message; the full history (with pictures) is loaded only when it changed. */
+async function pollChat() {
+  if (document.hidden || S.busy || S.up || !S.uid) return;
+  try {
+    const last = (await db('chat_messages?select=created_at&order=created_at.desc&limit=1'))[0];
+    if (!last || last.created_at === S.lastSeenAt) return;
+    const rows = await chatRows(); if (!rows) return;
+    setChat(rows);
+    if (S.tab === 'chat') paintChat();
+    else if (rows[rows.length - 1]?.role === 'assistant') { S.chatUnread = true; chatDot(); }
+  } catch (e) {}
 }
 
 /* ---------- studio: create post ---------- */
@@ -1359,9 +1522,9 @@ A.icfile = async (d, el) => {
   const c = await cropPhoto(f, { round: true, size: 256 }); if (!c) return;
   let data = ''; for (const [type, q] of [['image/webp', 0.85], ['image/webp', 0.6], ['image/jpeg', 0.8], ['image/jpeg', 0.5]]) { data = c.toDataURL(type, q); if (data.length <= 170000) break; }
   if (data.length > 170000) return toast('This image is too detailed. Try a simpler one.');
-  try { await fn('set_app_icon', { data_url: data }); S.icon = data; fabIcon(); renderStack(); toast('Icon updated'); } catch (e) { toast(needsBackend(e)); }
+  try { await fn('set_app_icon', { data_url: data }); S.icon = data; BRAND.robot = ''; saveBrand(); fabIcon(); renderStack(); toast('Icon updated'); } catch (e) { toast(needsBackend(e)); }
 };
-A.icreset = async () => { try { await fn('set_app_icon', { data_url: null }); S.icon = ''; fabIcon(); renderStack(); toast('Default robot restored'); } catch (e) { toast(needsBackend(e)); } };
+A.icreset = async () => { try { await fn('set_app_icon', { data_url: null }); S.icon = ''; BRAND.robot = ''; saveBrand(); fabIcon(); renderStack(); toast('Default robot restored'); } catch (e) { toast(needsBackend(e)); } };
 
 /* ---------- chat actions ---------- */
 A.copy = (d) => copyText(S.chat[+d.i].content);
@@ -1558,7 +1721,7 @@ document.addEventListener('keydown', (e) => { if (e.target.id === 'lg-p' && e.ke
 
 /* ---------- boot ---------- */
 (async function boot() {
-  $$('img[data-logo]').forEach((i) => (i.src = LOGO)); $('#snd').src = SND; setTheme(localStorage.getItem('nexa.theme') || 'dark');
+  brandApply(); $('#snd').src = SND; setTheme(localStorage.getItem('nexa.theme') || 'dark');
   const oauthReturn = /access_token|error_description|[?&]error=/.test(location.hash + location.search);
   const err = Auth.fromUrl(), logged = !!Auth.get();
   const playIntro = !oauthReturn;
