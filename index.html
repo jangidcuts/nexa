@@ -332,14 +332,14 @@ a.btn{text-decoration:none;color:inherit}
   .cin .ib{width:40px;height:40px}
   .cin textarea{padding-left:12px;padding-right:12px}
 }
-/* Connected platforms: green dot, normal text, soft green border. Disconnected ones are faded; their connect buttons stay full strength. */
+/* Connected platforms: green dot, normal text, green dot and green border on the Connected badge only. Disconnected ones are faded; their connect buttons stay full strength. */
 :root{--gok:#22a55b;--gokbd:rgba(34,165,91,.55);--gokbg:rgba(34,165,91,.07)}
 [data-theme=light]{--gok:#168a47;--gokbd:rgba(22,138,71,.5);--gokbg:rgba(22,138,71,.06)}
 .badge.gok{color:var(--tx);border-color:var(--gokbd)}.badge.gok::before{background:var(--gok)}
 .badge.goff{color:var(--mu);opacity:.55}.badge.goff::before{background:var(--mu)}
 .chip.gon{border-color:var(--gokbd)}.chip.gon::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gok);margin-right:6px;vertical-align:middle}
 .conn{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--bd)}
-.conn.gok{padding:10px 12px;margin:6px 0;border:1px solid var(--gokbd);border-radius:12px;background:var(--gokbg)}
+.conn.gok{border-top:1px solid var(--bd)}
 .conn.goff>.row{opacity:.6}
 .conn .pdot{width:8px;height:8px;border-radius:50%;background:var(--mu);flex:none;margin-right:8px;display:inline-block;vertical-align:middle}
 .conn.gok .pdot{background:var(--gok)}
