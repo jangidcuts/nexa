@@ -1040,7 +1040,9 @@ function settingsView() {
 const capText = (d) => [d?.title, d?.caption, (d?.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' ')].filter(Boolean).join('\n\n');
 // Per-channel lines for Discord bot posts: one line per chosen channel.
 const dcResLine = (p, r) => `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.channels.map((c) => `<div>#${esc(c.name || 'channel')}: ${c.status === 'posted' ? `<span class="okc">Posted</span>${c.url ? ` · <a href="${esc(c.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}` : `<span class="bad">${esc(c.error || 'Failed')}</span>`}</div>`).join('')}</span></div>`;
-const dcPick = (C) => !C.plats.includes('discord') || !dcBot() ? '' : `<div class="card col"><div class="row"><span class="grow b">Discord channels</span><button class="link" data-act="dcrefresh" style="padding:0">Refresh</button></div>${(S.dc?.channels || []).length ? `<div class="chips">${S.dc.channels.map((c) => `<button class="chip big ${(C.dcSel || []).includes(c.id) ? 'sel' : ''}" data-act="cpdc" data-id="${esc(c.id)}">#${esc(c.name)}</button>`).join('')}</div><p class="mu xs">Tap the channels to post in. Each channel gets its own result.</p>` : '<p class="mu xs">No channels loaded yet. Tap Refresh.</p>'}</div>`;
+// AI pick line: says what the AI chose and why, or that the owner changed the picks.
+const dcAiLine = (C) => { const a = C.dcAi; if (!a) return ''; if (a.manual) return '<p class="mu xs">You chose these channels.</p>'; if (a.ids?.length) return `<p class="xs">${badge('AI picked', 'gok')} ${esc(a.reason || '')}</p>`; return a.reason ? `<p class="mu xs">${esc(a.reason)}</p>` : ''; };
+const dcPick = (C) => !C.plats.includes('discord') || !dcBot() ? '' : `<div class="card col"><div class="row"><span class="grow b">Discord channels</span><button class="link" data-act="dcrefresh" style="padding:0">Refresh</button>${(S.dc?.channels || []).length ? '<button class="btn sm" data-act="dcsuggest">Re-pick with AI</button>' : ''}</div>${(S.dc?.channels || []).length ? `<div class="chips">${S.dc.channels.map((c) => `<button class="chip big ${(C.dcSel || []).includes(c.id) ? 'sel' : ''}" data-act="cpdc" data-id="${esc(c.id)}">#${esc(c.name)}</button>`).join('')}</div>${dcAiLine(C)}<p class="mu xs">Tap the channels to post in. Each channel gets its own result.</p>` : '<p class="mu xs">No channels loaded yet. Tap Refresh.</p>'}</div>`;
 const resLine = (p, r, post) => Array.isArray(r.channels) ? dcResLine(p, r) : `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.status === 'posted' ? `<span class="okc">Posted</span>${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}` : r.status === 'manual' ? `Copy and post it yourself <button class="link" data-act="cpycap" data-id="${post.id}" data-p="${p}" style="padding:0 0 0 6px">Copy caption</button>` : `<span class="bad">${esc(r.error || 'Failed')}</span>`}</span></div>`;
 function studioView() {
   if (!S.owner) return ownerLine();
@@ -1639,10 +1641,11 @@ A.cprm = (d) => { const f = S.cp.files.splice(+d.i, 1)[0]; if (f) URL.revokeObje
 A.cpplat = (d) => { const p = d.p, C = S.cp; C.plats = C.plats.includes(p) ? C.plats.filter((x) => x !== p) : [...C.plats, p]; renderStack(); };
 A.cpnote = (d, el) => { S.cp.note = el.value; };
 A.cpnew = () => { cpReset(); renderStack(); };
-A.cpcont = (d) => {
+A.cpcont = async (d) => {
   const p = S.posts.find((x) => x.id === d.id); if (!p) return toast('This post is no longer available');
   S.cp = { files: [], note: p.note || '', plats: [...(p.platforms || [])], post: p, drafts: JSON.parse(JSON.stringify(p.drafts || {})), results: {}, step: 'edit', busy: '' };
   push('create');
+  if (S.cp.plats.includes('discord') && dcBot()) { try { if (!S.dc) await dcLoad(); await dcSuggest(S.cp, true); } catch (e) { toast(needsBackend(e)); } renderStack(); }
 };
 A.cpdraft = async () => {
   const C = S.cp; C.note = ($('#cp-n')?.value ?? C.note ?? '').trim();
@@ -1662,7 +1665,7 @@ A.cpdraft = async () => {
     }
     const r = await fn('studio_draft', { post_id: C.post.id });
     C.drafts = r.drafts || {}; C.noteAi = r.note; C.step = 'edit';
-    if (C.plats.includes('discord') && dcBot()) { if (!S.dc) await dcLoad(); if (!(C.dcSel || []).length && S.dc?.def) C.dcSel = [S.dc.def]; }
+    if (C.plats.includes('discord') && dcBot()) { if (!S.dc) await dcLoad(); if (!C.dcAi?.manual) await dcSuggest(C, true); }
   } catch (e) { toast(needsBackend(e)); }
   C.busy = ''; renderStack();
 };
@@ -1774,7 +1777,26 @@ A.dcdefsave = async () => {
   try { await fn('discord_set_default', { channel_id: id }); S.dc = { ...(S.dc || {}), def: id }; dcUi(); toast('Default channel saved'); }
   catch (e) { toast(needsBackend(e)); }
 };
-A.cpdc = (d) => { const C = S.cp, cur = C.dcSel || []; C.dcSel = cur.includes(d.id) ? cur.filter((x) => x !== d.id) : [...cur, d.id]; renderStack(); };
+// Manual change always wins: a tap turns the AI pick off, and an AI answer still on its way is ignored.
+A.cpdc = (d) => { const C = S.cp, cur = C.dcSel || []; C.dcSel = cur.includes(d.id) ? cur.filter((x) => x !== d.id) : [...cur, d.id]; C.dcAi = { ...(C.dcAi || {}), manual: true }; C.dcSeq = (C.dcSeq || 0) + 1; renderStack(); };
+// AI pick: suggests channels for this post from the stored list. Only IDs in that list are used; no good match or an error falls back to the default channel.
+async function dcSuggest(C, quiet) {
+  const seq = C.dcSeq = (C.dcSeq || 0) + 1;
+  const chs = S.dc?.channels || [], def = S.dc?.def || chs[0]?.id || null;
+  const draft = C.drafts?.discord || Object.values(C.drafts || {})[0] || {};
+  const text = (capText(draft) || C.note || '').slice(0, 4000);
+  const media = C.files?.length ? C.files.map((f) => (f.type.startsWith('image/') ? 'image' : 'video')) : (C.post?.media || []).map((m) => m.type);
+  const apply = (a) => { if (C.dcSeq !== seq || C.dcAi?.manual) return; C.dcSel = a.ids.length ? [...a.ids] : (def ? [def] : []); C.dcAi = { ...a, manual: false }; };
+  try {
+    const r = await fn('discord_suggest_channels', { text, media_types: media });
+    const ids = (r.channel_ids || []).filter((id) => chs.some((c) => c.id === id));
+    apply(ids.length ? { ids, reason: r.reason || 'Picked for this post.' } : { ids: [], reason: r.reason || 'No channel clearly fits this post. Using the default channel.' });
+  } catch (e) {
+    apply({ ids: [], reason: 'AI pick is not available right now. Using the default channel.' });
+    if (!quiet) toast(/unknown action/i.test(e.message) ? needsBackend(e) : 'AI pick is not available right now. Using the default channel.');
+  }
+}
+A.dcsuggest = async () => { const C = S.cp; if (!C) return; C.dcAi = { ...(C.dcAi || {}), manual: false }; await dcSuggest(C, false); renderStack(); };
 
 /* ---------- show / hide eye on every password field ---------- */
 const EYE_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
