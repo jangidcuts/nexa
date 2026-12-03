@@ -1554,7 +1554,7 @@ A.csv = async () => {
 async function saveTarget(id, v) { try { await db(`services?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ daily_target: v }) }); S.services.find((s) => s.id === id).daily_target = v; render(); toast('Target set to ' + v); } catch (e) { toast(e.message); } }
 document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.tagName === 'SELECT' || el.tagName === 'INPUT') return; if (el.tagName === 'A') return; A[el.dataset.act]?.(el.dataset, el); });
 document.addEventListener('change', (e) => { const el = e.target.closest('select[data-act],input[data-act]'); if (el) A[el.dataset.act]?.(el.dataset, el); });
-document.addEventListener('keydown', (e) => { if (e.target.id === 'ctext' && e.key === 'Enter' && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)) { e.preventDefault(); A.send(); } if (e.target.id === 'lg-p' && e.key === 'Enter') A.signin(); });
+document.addEventListener('keydown', (e) => { if (e.target.id === 'lg-p' && e.key === 'Enter') A.signin(); });
 
 /* ---------- boot ---------- */
 (async function boot() {
