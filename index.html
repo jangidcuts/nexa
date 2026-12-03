@@ -1003,6 +1003,10 @@ function clientPage(id) {
 /* ---------- settings ---------- */
 function connRow(p, body) { const c = connOf(p), on = c?.status === 'connected'; return `<div class="conn ${on ? 'gok' : 'goff'}"><div class="row"><span class="pdot" aria-hidden="true"></span><span class="grow b">${PL[p]}${c?.account_label && c.status === 'connected' ? ` <span class="mu sm" style="font-weight:400">${esc(c.account_label)}</span>` : ''}</span>${on ? badge('Connected', 'gok') : c?.status === 'error' ? badge('Error') : !keyReady(p) ? badge('Not set up yet', 'goff') : badge('Not connected', 'goff')}</div>${c?.status === 'error' && c.last_error ? `<p class="sm bad">${esc(c.last_error)}</p>` : ''}${body}</div>`; }
 const discBtn = (p) => `<button class="btn sm danger" data-act="disc" data-p="${p}" style="align-self:flex-start">Disconnect</button>`;
+// Discord bot mode is marked by "(bot)" in the account label. Webhook mode has no channel list.
+const dcBot = () => /\(bot\)$/.test(connOf('discord')?.account_label || '');
+const dcBotBox = () => { const d = S.dc, chs = d?.channels || []; return `<div class="col" style="gap:8px"><div class="fld"><label>Default channel</label><select id="dc-def">${chs.map((c) => `<option value="${esc(c.id)}" ${c.id === d?.def ? 'selected' : ''}>#${esc(c.name)}</option>`).join('') || '<option value="">Refresh the channels first</option>'}</select></div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="dcrefresh">Refresh channels</button>${chs.length ? '<button class="btn sm p" data-act="dcdefsave">Save default</button>' : ''}</div></div>`; };
+const dcUi = () => (S.stack.length ? renderStack() : render());
 const oauthBtn = (prov, label, p) => (keyReady(p) ? `<button class="btn sm p" data-act="oauth" data-v="${prov}" style="align-self:flex-start">${ic('link', 16)} ${label}</button>` : '<p class="mu xs">The owner has to add this app\'s keys on the server first (see setup guide).</p>');
 function settingsView() {
   if (S.blocked) return blockedView();
@@ -1019,7 +1023,7 @@ function settingsView() {
     ${connRow('facebook', isConn('facebook') ? discBtn('facebook') : '<p class="mu xs">Connects together with Instagram (Facebook Page).</p>')}
     ${connRow('x', isConn('x') ? discBtn('x') : oauthBtn('x', 'Connect X', 'x'))}
     ${connRow('telegram', isConn('telegram') ? discBtn('telegram') : `<div class="fld"><input id="tg-b" type="password" placeholder="Bot token from @BotFather" autocomplete="off"></div><div class="fld"><input id="tg-c" placeholder="Channel, e.g. @jangidcuts or -100…" autocapitalize="none" autocomplete="off"></div><p class="mu xs">Add the bot to your channel as an admin first.</p><button class="btn sm p" data-act="tgconn" style="align-self:flex-start">Connect Telegram</button>`)}
-    ${connRow('discord', isConn('discord') ? discBtn('discord') : `<div class="fld"><input id="dc-w" type="password" placeholder="Discord webhook URL" autocomplete="off"></div><p class="mu xs">Discord channel > Edit channel > Integrations > Webhooks > Copy URL.</p><button class="btn sm p" data-act="dcconn" style="align-self:flex-start">Connect Discord</button>`)}
+    ${connRow('discord', isConn('discord') ? discBtn('discord') + (dcBot() ? dcBotBox() : '') : `<div class="fld"><input id="dc-t" type="password" placeholder="Bot token from the Developer Portal" autocapitalize="none" autocomplete="off"></div><div class="fld"><input id="dc-g" placeholder="Server ID, a long number" inputmode="numeric" autocomplete="off"></div><p class="mu xs">Turn on Developer Mode in Discord to copy the Server ID. Invite your bot to the server first.</p><button class="btn sm p" data-act="dcbot" style="align-self:flex-start">Connect Discord bot</button><details class="mu xs"><summary>Use a channel webhook instead (one channel)</summary><div class="fld" style="margin-top:8px"><input id="dc-w" type="password" placeholder="Discord webhook URL" autocomplete="off"></div><p class="mu xs">Discord channel > Edit channel > Integrations > Webhooks > Copy URL.</p><button class="btn sm" data-act="dcconn" style="align-self:flex-start">Connect with webhook</button></details>`)}
     <div class="col" style="padding:10px 0;border-top:1px solid var(--bd)"><div class="row"><span class="grow b">WhatsApp Channel</span>${badge('Manual')}</div><p class="mu xs">WhatsApp has no posting API for channels. Studio writes the caption and you copy it.</p></div>`) : '';
   return `<div>
   ${card('Account', `<div class="row"><span class="grow">${esc(S.email)}</span>${S.owner ? badge('Owner') : ''}</div><div class="row wrap"><button class="btn sm" data-act="profile">Profile and password</button><button class="btn sm" data-act="logout">${ic('logout', 16)} Sign out</button></div>`)}
@@ -1034,7 +1038,10 @@ function settingsView() {
 
 /* ---------- studio (owner only) ---------- */
 const capText = (d) => [d?.title, d?.caption, (d?.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' ')].filter(Boolean).join('\n\n');
-const resLine = (p, r, post) => `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.status === 'posted' ? `<span class="okc">Posted</span>${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}` : r.status === 'manual' ? `Copy and post it yourself <button class="link" data-act="cpycap" data-id="${post.id}" data-p="${p}" style="padding:0 0 0 6px">Copy caption</button>` : `<span class="bad">${esc(r.error || 'Failed')}</span>`}</span></div>`;
+// Per-channel lines for Discord bot posts: one line per chosen channel.
+const dcResLine = (p, r) => `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.channels.map((c) => `<div>#${esc(c.name || 'channel')}: ${c.status === 'posted' ? `<span class="okc">Posted</span>${c.url ? ` · <a href="${esc(c.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}` : `<span class="bad">${esc(c.error || 'Failed')}</span>`}</div>`).join('')}</span></div>`;
+const dcPick = (C) => !C.plats.includes('discord') || !dcBot() ? '' : `<div class="card col"><div class="row"><span class="grow b">Discord channels</span><button class="link" data-act="dcrefresh" style="padding:0">Refresh</button></div>${(S.dc?.channels || []).length ? `<div class="chips">${S.dc.channels.map((c) => `<button class="chip big ${(C.dcSel || []).includes(c.id) ? 'sel' : ''}" data-act="cpdc" data-id="${esc(c.id)}">#${esc(c.name)}</button>`).join('')}</div><p class="mu xs">Tap the channels to post in. Each channel gets its own result.</p>` : '<p class="mu xs">No channels loaded yet. Tap Refresh.</p>'}</div>`;
+const resLine = (p, r, post) => Array.isArray(r.channels) ? dcResLine(p, r) : `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.status === 'posted' ? `<span class="okc">Posted</span>${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}` : r.status === 'manual' ? `Copy and post it yourself <button class="link" data-act="cpycap" data-id="${post.id}" data-p="${p}" style="padding:0 0 0 6px">Copy caption</button>` : `<span class="bad">${esc(r.error || 'Failed')}</span>`}</span></div>`;
 function studioView() {
   if (!S.owner) return ownerLine();
   const thumb = (p) => { const m = (p.media || [])[0]; return m ? (m.type === 'image' ? `<img class="hthumb" src="${esc(m.url)}" alt="" loading="lazy">` : `<span class="hthumb">${ic('play', 20)}</span>`) : `<span class="hthumb">${ic('file', 20)}</span>`; };
@@ -1057,7 +1064,7 @@ function createPage() {
       ${p === 'youtube' ? `<div class="fld"><label>Title</label><input data-dk="${p}:title" value="${esc(d.title || '')}" maxlength="100"></div>` : ''}<div class="fld"><label>${p === 'youtube' ? 'Description' : 'Caption'}</label><textarea data-dk="${p}:caption" style="min-height:120px">${esc(d.caption || '')}</textarea></div>
       <div class="fld"><label>Hashtags</label><input data-dk="${p}:hashtags" value="${esc((d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' '))}" autocapitalize="none"></div></div>`; };
     const n = C.plats.filter((p) => p !== 'whatsapp').length;
-    return ['Check and publish', `<div class="col"><p class="mu xs">${esc(C.noteAi || 'Captions and hashtags are written from NEXA\'s own knowledge. No live trend data is used.')}</p>${C.plats.map(box).join('')}
+    return ['Check and publish', `<div class="col"><p class="mu xs">${esc(C.noteAi || 'Captions and hashtags are written from NEXA\'s own knowledge. No live trend data is used.')}</p>${C.plats.map(box).join('')}${dcPick(C)}
     <div class="card col"><div class="b sm">Teach Studio (saved for every next post)</div><div class="row"><input id="cp-l" placeholder="e.g. Always add my Instagram handle at the end"><button class="ib" data-act="cplesson" aria-label="Save">${ic('plus', 20)}</button></div>${S.lessons.filter((l) => l.tag === 'studio').map((l) => `<div class="row"><span class="grow sm">${esc(l.text)}</span><button class="ib" data-act="dell" data-id="${l.id}" aria-label="Forget">${ic('x', 16)}</button></div>`).join('')}</div>
     <div class="row"><button class="btn grow" data-act="cpredraft" ${busy ? 'disabled' : ''}>Rewrite</button><button class="btn p grow" data-act="cppub" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : n ? `Publish to ${n} platform${n > 1 ? 's' : ''}` : 'Save'}</button></div></div>`];
   }
@@ -1655,6 +1662,7 @@ A.cpdraft = async () => {
     }
     const r = await fn('studio_draft', { post_id: C.post.id });
     C.drafts = r.drafts || {}; C.noteAi = r.note; C.step = 'edit';
+    if (C.plats.includes('discord') && dcBot()) { if (!S.dc) await dcLoad(); if (!(C.dcSel || []).length && S.dc?.def) C.dcSel = [S.dc.def]; }
   } catch (e) { toast(needsBackend(e)); }
   C.busy = ''; renderStack();
 };
@@ -1670,7 +1678,8 @@ A.cppub = async () => {
   const C = S.cp; if (!C.post || C.busy) return;
   C.busy = 'Publishing…'; renderStack();
   try {
-    const r = await fn('studio_publish', { post_id: C.post.id, drafts: C.drafts });
+    if (C.plats.includes('discord') && dcBot() && !(C.dcSel || []).length) throw new Error('Pick at least one Discord channel');
+    const r = await fn('studio_publish', { post_id: C.post.id, drafts: C.drafts, discord_channels: C.dcSel || [] });
     C.results = r.results || {}; C.step = 'done'; await loadAll();
     toast('Done. See the results.');
   } catch (e) { toast(needsBackend(e)); }
@@ -1748,10 +1757,24 @@ A.tgconn = async () => {
   try { await fn('connect_telegram', { bot_token: $('#tg-b').value.trim(), chat_id: $('#tg-c').value.trim() }); await loadAll(); render(); toast('Telegram connected'); }
   catch (e) { toast(needsBackend(e)); }
 };
+// Discord: bot (token + server ID) is the main way; the webhook link stays as a fallback.
+async function dcLoad() { const r = await fn('discord_refresh_channels'); S.dc = { channels: r.channels || [], def: r.default_channel_id || null }; return S.dc; }
+A.dcbot = async () => {
+  const tok = ($('#dc-t')?.value || '').trim(), gid = ($('#dc-g')?.value || '').trim();
+  try { const r = await fn('connect_discord', { bot_token: tok, guild_id: gid }); S.dc = { channels: r.channels || [], def: r.default_channel_id || null }; await loadAll(); dcUi(); toast('Discord connected'); }
+  catch (e) { toast(needsBackend(e)); }
+};
 A.dcconn = async () => {
   try { await fn('connect_discord', { webhook_url: $('#dc-w').value.trim() }); await loadAll(); render(); toast('Discord connected'); }
   catch (e) { toast(needsBackend(e)); }
 };
+A.dcrefresh = async () => { try { await dcLoad(); dcUi(); toast('Channels updated'); } catch (e) { toast(needsBackend(e)); } };
+A.dcdefsave = async () => {
+  const id = ($('#dc-def')?.value || '').trim(); if (!id) return toast('Pick a channel first');
+  try { await fn('discord_set_default', { channel_id: id }); S.dc = { ...(S.dc || {}), def: id }; dcUi(); toast('Default channel saved'); }
+  catch (e) { toast(needsBackend(e)); }
+};
+A.cpdc = (d) => { const C = S.cp, cur = C.dcSel || []; C.dcSel = cur.includes(d.id) ? cur.filter((x) => x !== d.id) : [...cur, d.id]; renderStack(); };
 
 /* ---------- show / hide eye on every password field ---------- */
 const EYE_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
