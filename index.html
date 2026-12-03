@@ -290,6 +290,16 @@ a.btn{text-decoration:none;color:inherit}
 @keyframes sweep{0%{opacity:1;transform:scaleX(0)}100%{opacity:.4;transform:scaleX(1)}}
 @keyframes tick{0%{opacity:0;transform:scaleY(0)}100%{opacity:.9;transform:scaleY(1)}}
 .calm .sp-sweep,.calm .sp-tick{opacity:0!important;transition:opacity .4s}
+/* Voice input: pulsing mic while listening, status line, HI / EN switch */
+.cin .ib.rec{animation:micpulse 1.2s ease-out infinite}
+@keyframes micpulse{0%{box-shadow:0 0 0 0 rgba(255,59,48,.6)}70%,100%{box-shadow:0 0 0 14px rgba(255,59,48,0)}}
+.mstat{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mu);padding:6px 16px 0;border-top:1px solid var(--bd);background:var(--bg)}
+.mstat::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mu);flex:none}
+.mstat.on{color:var(--red);font-weight:600}
+.mstat.on::before{background:var(--red);animation:micpulse 1.2s ease-out infinite}
+.seg{flex:none;align-self:center;display:flex;height:32px;padding:2px;border-radius:16px;border:1px solid var(--bd);background:var(--card2);cursor:pointer}
+.seg i{font-style:normal;font-size:11.5px;font-weight:700;letter-spacing:.04em;min-width:30px;height:26px;padding:0 6px;border-radius:13px;display:grid;place-items:center;color:var(--mu)}
+.seg i.on{background:var(--tx);color:var(--inv)}
 </style>
 </head>
 <body>
@@ -440,23 +450,145 @@ async function pollChat() {
 function chatDot() { const b = $('#bnav [data-v=chat]'); if (b) { b.querySelector('.dot')?.remove(); if (S.chatUnread) b.insertAdjacentHTML('beforeend', '<i class="dot" style="position:absolute;top:8px;margin-left:16px"></i>'); } $('#fab')?.classList.toggle('unread', S.chatUnread); }
 function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('nexa.theme', t); document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#f4f4f4' : '#050505'); }
 const md = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[-•] (.+)$/gm, '• $1');
-let rec = null;
+/* ---------- voice input (Web Speech API) ----------
+ * One tap starts listening. The recognizer runs in continuous mode, so it keeps going through pauses.
+ * If the phone's engine ends on its own (Chrome on Android ends after silence), it is started again
+ * while the user has not tapped stop. Phrases the engine has finished go to micFinal and are added to the
+ * text that was in the box when listening started. Words that are still changing (interim) are only
+ * shown, and they are replaced once finished, so no word is written twice. */
+let rec = null;      // engine instance running right now (null between automatic restarts)
+let micOn = false;   // true from the first tap until the user taps stop, or an error stops it
+let micBase = '';    // text in the box when this listening round started
+let micFinal = '';   // phrases finished in this round
+let micRound = 0;    // new number for each round; results from an older round are ignored
+let micTimer = 0;    // pending automatic restart
+let micFails = 0;    // rounds in a row that ended with nothing heard
+
+const micLangName = () => (S.lang === 'hi-IN' ? 'Hindi' : 'English');
+const micJoin = (...parts) => parts.map((p) => (p || '').trim()).filter(Boolean).join(' ');
+// Several guesses come back per phrase; use the most confident one (the first when no confidence is given).
+const micBest = (res) => {
+  let b = res[0];
+  for (let i = 1; i < res.length; i++) if ((res[i].confidence || 0) > (b.confidence || 0)) b = res[i];
+  return (b?.transcript || '').trim();
+};
+const micStatusText = () => (micOn ? `Listening in ${micLangName()}. Speak, then tap the mic to stop.` : `Mic is off. Tap the mic to speak in ${micLangName()}.`);
+// Language switch in the chat bar: both codes are shown and the one in use is highlighted.
+function micLangBtn() {
+  const hi = S.lang === 'hi-IN', name = hi ? 'Hindi' : 'English';
+  return `<button class="seg" data-act="lang" aria-label="Voice language: ${name}. Tap to switch" title="Voice language: ${name}. Tap to switch"><i class="${hi ? 'on' : ''}">HI</i><i class="${hi ? '' : 'on'}">EN</i></button>`;
+}
+// Updates the mic button and the status line in place (no re-render, so the typed text stays).
+function micPaint() {
+  const b = $('#micb'), st = $('#micst');
+  if (b) {
+    b.classList.toggle('rec', micOn);
+    b.setAttribute('aria-pressed', String(micOn));
+    b.setAttribute('aria-label', micOn ? 'Stop listening' : 'Start listening');
+    b.title = micOn ? 'Listening. Tap to stop' : 'Tap to speak';
+  }
+  if (st) { st.classList.toggle('on', micOn); st.textContent = micStatusText(); }
+}
+function micShow(interim) {
+  const t = $('#ctext');
+  if (!t) return micStop();
+  t.value = micJoin(micBase, micFinal, interim);
+}
+// Stops listening. The message (if any) is what the user should see about why.
+function micStop(msg) {
+  micOn = false;
+  clearTimeout(micTimer); micTimer = 0;
+  const r = rec; rec = null;
+  if (r) { try { r.stop(); } catch (e) {} }
+  if (msg) toast(msg);
+  micPaint();
+}
+// Forgets the current round (used when the message is sent). Late results from it are ignored.
+function micReset() {
+  micStop();
+  micRound++; micBase = ''; micFinal = ''; micFails = 0;
+}
+function micRelaunch(ms, round) {
+  clearTimeout(micTimer);
+  micTimer = setTimeout(() => { micTimer = 0; if (micOn && round === micRound) micLaunch(); }, ms);
+}
+function micLaunch() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || !$('#ctext')) return micStop();
+  const round = micRound, r = new SR(), started = Date.now();
+  let heard = false;
+  rec = r;
+  r.lang = S.lang;          // hi-IN or en-IN
+  r.continuous = true;      // keep listening through pauses
+  r.interimResults = true;  // show words while they are still being recognized
+  r.maxAlternatives = 3;    // several guesses per phrase; the most confident one is used
+  r.onresult = (e) => {
+    if (round !== micRound) return;
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const res = e.results[i], text = micBest(res);
+      heard = true;
+      if (res.isFinal) micFinal = micJoin(micFinal, text);
+      else interim = micJoin(interim, text);
+    }
+    micShow(interim);
+  };
+  r.onerror = (e) => {
+    if (r !== rec) return;  // already stopped by the user
+    if (e.error === 'no-speech') return toast('I did not hear anything. Still listening, speak when ready.');
+    if (e.error === 'aborted') return;
+    const why = {
+      'not-allowed': 'Microphone access is blocked. Allow the microphone for this site in your browser settings, then tap the mic again.',
+      'service-not-allowed': 'Microphone access is blocked. Allow the microphone for this site in your browser settings, then tap the mic again.',
+      'audio-capture': 'No microphone was found on this phone.',
+      'network': 'Voice input needs an internet connection. Check it and tap the mic again.',
+      'language-not-supported': `Voice input does not support ${micLangName()} on this phone. Switch the language and try again.`,
+    }[e.error] || 'Voice input stopped. Tap the mic to try again.';
+    micStop(why);
+  };
+  r.onend = () => {
+    if (round !== micRound || r !== rec) return;  // stopped by the user, or a newer round has started
+    rec = null;
+    if (!micOn) return micPaint();
+    micFails = heard || Date.now() - started > 2000 ? 0 : micFails + 1;
+    if (micFails >= 3) return micStop('Nothing was heard. Tap the mic to try again.');
+    micRelaunch(300, round);  // the engine ended on its own: start it again
+    micPaint();
+  };
+  try {
+    r.start();
+  } catch (e) {
+    rec = null;
+    micFails++;
+    if (micFails >= 3) return micStop('Voice input could not start. Tap the mic to try again.');
+    micRelaunch(500, round);
+  }
+  micPaint();
+}
+// Mic button: one tap starts, the next tap stops.
 function mic() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast('Voice input is not supported in this browser');
-  if (rec) { rec.stop(); return; }
-  rec = new SR(); rec.lang = S.lang; rec.interimResults = true; rec.continuous = false;
-  const base = $('#ctext').value; $('#micb').classList.add('rec');
-  rec.onresult = (e) => { $('#ctext').value = (base + ' ' + [...e.results].map((r) => r[0].transcript).join(' ')).trim(); };
-  rec.onerror = (e) => toast(e.error === 'not-allowed' ? 'Allow microphone access first' : 'Microphone error: ' + e.error);
-  rec.onend = () => { rec = null; $('#micb')?.classList.remove('rec'); };
-  rec.start();
+  if (micOn) return micStop();
+  if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) return toast('Voice input is not supported in this browser. Type your message instead.');
+  const t = $('#ctext');
+  if (!t) return;
+  micReset();
+  micBase = t.value.trim();
+  micOn = true;
+  micLaunch();
+}
+// HI / EN switch. The language is remembered, so the next visit starts with the same one.
+function micToggleLang() {
+  micStop();
+  S.lang = S.lang === 'hi-IN' ? 'en-IN' : 'hi-IN';
+  localStorage.setItem('nexa.lang', S.lang);
+  toast(`Voice language: ${micLangName()} (${S.lang === 'hi-IN' ? 'HI' : 'EN'}). Tap the mic to speak.`);
+  paintChat();
 }
 function speak(t) {
   if (!window.speechSynthesis) return toast('Listening is not supported in this browser');
   if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
-  const u = new SpeechSynthesisUtterance(t.replace(/\*\*/g, '')); u.lang = /[\u0900-\u097F]/.test(t) ? 'hi-IN' : 'en-IN'; speechSynthesis.speak(u);
+  const u = new SpeechSynthesisUtterance(t.replace(/\*\*/g, '')); u.lang = /[ऀ-ॿ]/.test(t) ? 'hi-IN' : 'en-IN'; speechSynthesis.speak(u);
 }
-
 /* ---------- intro animation + login screen ---------- */
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let L = { mode: 'signin', email: '', kind: 'signup' };
@@ -552,7 +684,7 @@ const A = {
   bell() { S.inboxTab = unreadN() ? 'notifs' : 'clients'; S.stack = []; push('inbox'); markRead(); $('#bell').innerHTML = ic('bell'); },
   inbtab(d) { S.inboxTab = d.v; markRead(); renderStack(); },
   send: () => { const t = $('#ctext'); const v = t.value; t.value = ''; send(v); },
-  quick: (d) => send(d.t), mic, lang: () => { S.lang = S.lang === 'hi-IN' ? 'en-IN' : 'hi-IN'; localStorage.setItem('nexa.lang', S.lang); toast(S.lang === 'hi-IN' ? 'Voice input: Hindi' : 'Voice input: English'); paintChat(); },
+  quick: (d) => send(d.t), mic, lang: () => micToggleLang(),
   copy(d) { const t = S.chat[+d.i].content, fb = () => { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(x); x.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} x.remove(); toast(ok ? 'Copied' : 'Press and hold the message to copy'); }; (navigator.clipboard ? navigator.clipboard.writeText(t).then(() => toast('Copied'), fb) : Promise.resolve().then(fb)); },
   speak: (d) => speak(S.chat[+d.i].content),
   lf: (d) => { S.lf = d.v; render(); }, ls: (d, el) => { S.ls = el.value; render(); },
@@ -901,6 +1033,7 @@ const tabsFor = () => [['dash', 'Dashboard', 'home'], ['chat', 'AI Chat', 'msg2'
 function render(anim) {
   if (!tabsFor().some(([k]) => k === S.tab) || S.tab === 'create') S.tab = 'dash';
   S.stack = S.stack.filter((p) => S.owner || !['admin', 'adminedit', 'access'].includes(p.p));
+  if (micOn && S.tab !== 'chat') micStop();
   const m = $('#main'), chat = S.tab === 'chat' && !S.blocked, y = m.scrollTop; m.classList.toggle('chatmode', chat);
   m.innerHTML = `<div class="page-in${anim ? ' ani' : ''}">${S.blocked && S.tab !== 'dash' ? blockedView() : { dash: dashView, chat: chatView, leads: leadsView, settings: settingsView, studio: studioView }[S.tab]()}</div>`;
   if (!anim) m.scrollTop = y;
@@ -1005,8 +1138,9 @@ function chatView() {
   }).join('');
   const empty = `<div class="empty"><div class="ico" style="width:auto;padding:0 16px;border-radius:14px">${logoImg(16)}</div><p>NEXA is ready.</p><p class="sm mu">Ask about your clients, your leads, or what to post next. You can write in English, Hindi or Hinglish.</p></div>`;
   return `<div class="chatwrap"><div class="cmsgs" id="cmsgs">${msgs || empty}${S.busy ? '<div class="typing"><i></i><i></i><i></i></div>' : ''}</div>
-  <div class="cin"><button class="ib" data-act="lang" aria-label="Voice language" style="font-size:12px;font-weight:700">${S.lang === 'hi-IN' ? 'HI' : 'EN'}</button>
-  <button class="ib" id="micb" data-act="mic" aria-label="Speak">${ic('mic', 20)}</button>
+  <div class="mstat${micOn ? ' on' : ''}" id="micst" aria-live="polite">${micStatusText()}</div>
+  <div class="cin">${micLangBtn()}
+  <button class="ib${micOn ? ' rec' : ''}" id="micb" data-act="mic" aria-label="${micOn ? 'Stop listening' : 'Start listening'}" aria-pressed="${micOn}">${ic('mic', 20)}</button>
   <textarea id="ctext" rows="1" placeholder="Message NEXA…" aria-label="Message"></textarea>
   <button class="ib p" data-act="send" aria-label="Send">${ic('send', 20)}</button></div></div>`;
 }
@@ -1029,6 +1163,7 @@ function chatErr(e) {
 }
 async function send(text, regen) {
   text = (text || '').trim(); if (!text || S.busy) return;
+  micReset();  // a sent message ends listening and drops any late speech
   if (!regen) S.chat.push({ role: 'user', content: text });
   S.busy = true; paintChat();
   try { const r = await fn('chat', { text }); S.chat.push({ role: 'assistant', content: r.reply, err: !!r.failed }); }
