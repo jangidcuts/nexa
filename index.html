@@ -263,7 +263,8 @@ a.btn{text-decoration:none;color:inherit}
 .cr-box{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;width:min(92vw,380px);display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
 .cr-stage{position:relative;overflow:hidden;margin:0 auto;background:#000;border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .cr-stage:active{cursor:grabbing}
-.cr-img{position:absolute;max-width:none;pointer-events:none;-webkit-user-drag:none;user-select:none}
+.cr-img{position:absolute;max-width:none;max-height:none;pointer-events:none;-webkit-user-drag:none;user-select:none}
+#fab img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;box-sizing:border-box}
 .cr-frame{position:absolute;box-sizing:border-box;border:2px solid #fff;box-shadow:0 0 0 2000px rgba(0,0,0,.55);pointer-events:none}
 .cr-frame.round{border-radius:50%}
 .cr-z{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mu)}
@@ -1130,7 +1131,7 @@ function fabDefault() {
 }
 function fabInit() {
   const f = document.createElement('button'); f.id = 'fab'; f.hidden = true; f.setAttribute('aria-label', 'Chat with NEXA');
-  f.innerHTML = `<img data-brand="robot" src="${esc(fabImg())}" alt="" style="width:58px;height:58px;border-radius:50%;object-fit:cover;display:block;pointer-events:none">`; document.body.appendChild(f);
+  f.innerHTML = `<img data-brand="robot" src="${esc(fabImg())}" alt="" style="pointer-events:none">`; document.body.appendChild(f);
   try { localStorage.removeItem('nexa.fab'); } catch (e) { /* ignore */ } // position is never remembered
   fabDefault();
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1378,29 +1379,47 @@ function pickShell(title, tip, sw, sh) {
   document.body.appendChild(ov);
   return ov;
 }
+/* Decode a photo once with its EXIF rotation applied (capped at 2048 px). The preview and the saved crop both read this same canvas, so what the frame shows is what gets saved. */
+async function orientedPhoto(file) {
+  let src = null;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { src = null; }
+  if (!src) {
+    const url = URL.createObjectURL(file), im = new Image(); im.src = url;
+    try { await im.decode(); src = im; } finally { URL.revokeObjectURL(url); }
+  }
+  const w0 = src.naturalWidth || src.width, h0 = src.naturalHeight || src.height;
+  const k = Math.min(1, 2048 / Math.max(w0, h0));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
+  if (src.close) src.close();
+  return c;
+}
 /* Crop a photo: round frame (icons, square output) or the photo's own shape (posts). Resolves to a canvas, or null on cancel. */
 function cropPhoto(file, o) {
   return new Promise(async (resolve) => {
-    const url = URL.createObjectURL(file), img = new Image(); img.src = url; img.alt = ''; img.draggable = false;
-    try { await img.decode(); } catch (e) { URL.revokeObjectURL(url); toast('This photo could not be opened. Try a JPEG or PNG.'); return resolve(null); }
-    const W = img.naturalWidth, H = img.naturalHeight;
-    const SW = o.round ? Math.round(Math.min(innerWidth - 40, 300)) : Math.round(Math.min(innerWidth - 40, 340));
-    const SH = o.round ? SW : Math.round(Math.min(innerHeight * 0.5, 400));
+    let photo;
+    try { photo = await orientedPhoto(file); } catch (e) { toast('This photo could not be opened. Try a JPEG or PNG.'); return resolve(null); }
+    const W = photo.width, H = photo.height;
+    const ev = (v) => 2 * Math.round(v / 2); // even sizes keep the frame on whole pixels
+    const SW = ev(o.round ? Math.min(innerWidth - 40, 300) : Math.min(innerWidth - 40, 340));
+    const SH = ev(o.round ? SW : Math.min(innerHeight * 0.5, 400));
+    const RING = 2; // the white ring is drawn over the photo; the saved crop is the area inside it
     let fw, fh;
-    if (o.round) { fw = fh = Math.round(SW * 0.8); }
-    else { fh = SH * 0.92; fw = fh * (W / H); if (fw > SW * 0.92) { fw = SW * 0.92; fh = fw * (H / W); } }
-    fw = Math.round(fw); fh = Math.round(fh);
+    if (o.round) { fw = fh = ev(SW * 0.8); }
+    else { fh = SH * 0.92; fw = fh * (W / H); if (fw > SW * 0.92) { fw = SW * 0.92; fh = fw * (H / W); } fw = ev(fw); fh = ev(fh); }
+    const iw = fw - 2 * RING, ih = fh - 2 * RING; // the visible window
     const ov = pickShell(o.round ? 'Crop icon' : 'Adjust photo', o.round ? 'Drag the photo to position it. Use the slider to zoom.' : 'Drag to position. The photo keeps its shape; zoom in to crop.', SW, SH);
     const stage = ov.querySelector('.cr-stage'), range = ov.querySelector('input[type=range]');
-    img.className = 'cr-img'; stage.appendChild(img);
+    photo.className = 'cr-img'; stage.appendChild(photo);
     const frame = document.createElement('div'); frame.className = 'cr-frame' + (o.round ? ' round' : '');
     frame.style.cssText = `width:${fw}px;height:${fh}px;left:${(SW - fw) / 2}px;top:${(SH - fh) / 2}px`; stage.appendChild(frame);
-    const base = Math.max(fw / W, fh / H), st = { s: base, cx: W / 2, cy: H / 2 };
+    const base = Math.max(iw / W, ih / H), st = { s: base, cx: W / 2, cy: H / 2 };
+    // Photo pixel (px,py) sits at stage position (SW/2 + (px - cx) * s, SH/2 + (py - cy) * s).
     const place = () => {
-      const hw = fw / st.s / 2, hh = fh / st.s / 2;
+      const hw = iw / st.s / 2, hh = ih / st.s / 2;
       st.cx = Math.min(Math.max(st.cx, hw), W - hw); st.cy = Math.min(Math.max(st.cy, hh), H - hh);
-      img.style.width = W * st.s + 'px'; img.style.height = H * st.s + 'px';
-      img.style.left = SW / 2 - st.cx * st.s + 'px'; img.style.top = SH / 2 - st.cy * st.s + 'px';
+      photo.style.width = W * st.s + 'px'; photo.style.height = H * st.s + 'px';
+      photo.style.left = SW / 2 - st.cx * st.s + 'px'; photo.style.top = SH / 2 - st.cy * st.s + 'px';
     };
     let drag = null;
     stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, cx: st.cx, cy: st.cy }; try { stage.setPointerCapture(e.pointerId); } catch (_) {} });
@@ -1410,14 +1429,16 @@ function cropPhoto(file, o) {
     range.addEventListener('input', () => { st.s = base * +range.value; place(); });
     place();
     const done = (ok) => {
-      document.removeEventListener('keydown', onKey); ov.remove(); URL.revokeObjectURL(url);
+      document.removeEventListener('keydown', onKey); ov.remove();
       if (!ok) return resolve(null);
-      const cw = fw / st.s, ch = fh / st.s, sx = st.cx - cw / 2, sy = st.cy - ch / 2;
+      // The visible window in photo pixels: centred on (cx, cy), size iw/s by ih/s.
+      const cw = iw / st.s, ch = ih / st.s, sx = st.cx - cw / 2, sy = st.cy - ch / 2;
       const k = o.round ? 1 : Math.min(2048, Math.max(cw, ch)) / Math.max(cw, ch);
-      const ow = o.round ? o.size : Math.round(cw * k), oh = o.round ? o.size : Math.round(ch * k);
+      const ow = o.round ? o.size : Math.max(1, Math.round(cw * k)), oh = o.round ? o.size : Math.max(1, Math.round(ch * k));
       const c = document.createElement('canvas'); c.width = ow; c.height = oh; const x = c.getContext('2d');
+      x.imageSmoothingQuality = 'high';
       if (!o.round) { x.fillStyle = '#fff'; x.fillRect(0, 0, ow, oh); }
-      x.drawImage(img, sx, sy, cw, ch, 0, 0, ow, oh);
+      x.drawImage(photo, sx, sy, cw, ch, 0, 0, ow, oh);
       resolve(c);
     };
     const onKey = (e) => { if (e.key === 'Escape') done(false); };
