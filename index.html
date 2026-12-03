@@ -369,6 +369,12 @@ button.busy>:not(.bsp){visibility:hidden}
 .bsp{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2px solid rgba(127,127,127,.35);border-top-color:var(--tx);animation:nxspin .8s linear infinite;pointer-events:none}
 .btn.p .bsp{border-color:rgba(127,127,127,.45);border-top-color:var(--inv)}
 @media (prefers-reduced-motion:reduce){.bsp{animation-duration:2.4s}}
+/* Photo order: number on each thumbnail (1 = cover), and the Order list with drag handle. */
+.thumbs .th .thn{position:absolute;left:5px;top:5px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:rgba(0,0,0,.65);color:#fff;font-size:11.5px;line-height:22px;text-align:center;font-weight:600;z-index:1}
+.cprow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.cprow:last-child{border-bottom:0}
+.cpgrip{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;padding:6px 10px;border:1px dashed var(--bd);border-radius:8px;font-size:12px;color:var(--mu,#888)}
+.cpgrip:active{cursor:grabbing}
 </style>
 </head>
 <body>
@@ -832,6 +838,48 @@ const tgtTotal = () => activeSvc().reduce((a, s) => a + (s.daily_target || 0), 0
 const dayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
 const PL = { bluesky: 'Bluesky', mastodon: 'Mastodon', gmail: 'Gmail', threads: 'Threads', youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', x: 'X', telegram: 'Telegram', discord: 'Discord', whatsapp: 'WhatsApp Channel' };
 const STUDIO_PL = ['youtube', 'instagram', 'facebook', 'threads', 'x', 'telegram', 'discord', 'whatsapp'];
+/* Media rules per platform. Same numbers as CAPS in the server code (keep both in step).
+   max = most files, img / vid = most photos / videos, mixed = photos and videos in one post. */
+const CAPS = {
+  youtube: { label: 'YouTube', max: 1, img: 0, vid: 1, mixed: false },
+  instagram: { label: 'Instagram', max: 10, img: 10, vid: 10, mixed: true },
+  facebook: { label: 'Facebook', max: 10, img: 10, vid: 1, mixed: false },
+  threads: { label: 'Threads', max: 20, img: 20, vid: 20, mixed: true },
+  x: { label: 'X', max: 4, img: 4, vid: 1, mixed: false },
+  telegram: { label: 'Telegram', max: 10, img: 10, vid: 10, mixed: true },
+  discord: { label: 'Discord', max: 10, img: 10, vid: 10, mixed: true },
+};
+// Photos and videos in the post: the new picks first, else the saved post.
+const mediaKinds = (C) => {
+  const list = C.files.length || !C.post ? C.files.map((f) => (f.type.startsWith('video/') ? 'video' : 'image')) : (C.post.media || []).map((m) => m.type);
+  const vid = list.filter((x) => x === 'video').length;
+  return { total: list.length, vid, img: list.length - vid };
+};
+// Plain reason this platform cannot post this media, or '' when it can.
+const capWhy = (p, k) => {
+  const c = CAPS[p]; if (!c) return '';
+  if (p === 'youtube' && !k.vid) return 'needs a video';
+  if (p === 'instagram' && !k.total) return 'needs a photo or video';
+  if (k.total > c.max) return `takes up to ${c.max} files`;
+  if (k.img > c.img) return `takes up to ${c.img} photos`;
+  if (k.vid > c.vid) return c.vid === 1 ? 'takes one video' : `takes up to ${c.vid} videos`;
+  if (!c.mixed && k.img && k.vid) return 'cannot mix photos and videos';
+  return '';
+};
+// Auto-pick: keeps the platforms that can take the media, adds every connected one that can (not the ones the member turned off).
+// Picks are marked "Auto-picked" until the member changes them.
+function autoPick(C) {
+  const k = mediaKinds(C);
+  C.plats = C.plats.filter((p) => !capWhy(p, k));
+  C.auto = (C.auto || []).filter((p) => C.plats.includes(p));
+  C.off = C.off || [];
+  for (const p of STUDIO_PL) {
+    if (p === 'whatsapp' || C.plats.includes(p) || C.off.includes(p) || capWhy(p, k) || !isConn(p)) continue;
+    C.plats.push(p); C.auto.push(p);
+  }
+}
+// Per-platform caption limits (the same numbers the server cuts to). Telegram uses 1024 when there is a photo or video.
+const capLimit = (p, hasMedia) => ({ youtube: 4900, instagram: 2200, threads: 500, x: 280, discord: 2000, telegram: hasMedia ? 1024 : 4096 }[p] || 0);
 const NEEDS_KEY = { gmail: 'google', youtube: 'google', instagram: 'meta', facebook: 'meta', threads: 'threads', x: 'x' };
 const keyReady = (p) => !NEEDS_KEY[p] || !S.status || !!S.configured[NEEDS_KEY[p]];
 const STATUS = { new: 'New', messaged: 'Messaged', replied: 'Replied', no_reply: 'No reply', interested: 'Interested', not_interested: 'Not interested', skipped: 'Skipped' };
@@ -1022,7 +1070,7 @@ function settingsView() {
     ${connRow('instagram', isConn('instagram') ? discBtn('instagram') : oauthBtn('meta', 'Connect Instagram + Facebook', 'instagram'))}
     ${connRow('facebook', isConn('facebook') ? discBtn('facebook') : '<p class="mu xs">Connects together with Instagram (Facebook Page).</p>')}
     ${connRow('x', isConn('x') ? discBtn('x') : oauthBtn('x', 'Connect X', 'x'))}
-    ${connRow('telegram', isConn('telegram') ? discBtn('telegram') : `<div class="fld"><input id="tg-b" type="password" placeholder="Bot token from @BotFather" autocomplete="off"></div><div class="fld"><input id="tg-c" placeholder="Channel, e.g. @jangidcuts or -100…" autocapitalize="none" autocomplete="off"></div><p class="mu xs">Add the bot to your channel as an admin first.</p><button class="btn sm p" data-act="tgconn" style="align-self:flex-start">Connect Telegram</button>`)}
+    ${connRow('telegram', isConn('telegram') ? discBtn('telegram') : `<div class="fld"><input id="tg-b" type="password" placeholder="Bot token from @BotFather" autocomplete="off"></div><div class="fld"><input id="tg-c" placeholder="Channel, e.g. @jangidcuts or -100…" autocapitalize="none" autocomplete="off"></div><p class="mu xs">First add the bot to your channel as an admin, with "Post Messages" turned on. The channel is checked when you connect.</p><button class="btn sm p" data-act="tgconn" style="align-self:flex-start">Connect Telegram</button>`)}
     ${connRow('discord', isConn('discord') ? discBtn('discord') + (dcBot() ? dcBotBox() : '') : `<div class="fld"><input id="dc-t" type="password" placeholder="Bot token from the Developer Portal" autocapitalize="none" autocomplete="off"></div><div class="fld"><input id="dc-g" placeholder="Server ID, a long number" inputmode="numeric" autocomplete="off"></div><p class="mu xs">Turn on Developer Mode in Discord to copy the Server ID. Invite your bot to the server first.</p><button class="btn sm p" data-act="dcbot" style="align-self:flex-start">Connect Discord bot</button><details class="mu xs"><summary>Use a channel webhook instead (one channel)</summary><div class="fld" style="margin-top:8px"><input id="dc-w" type="password" placeholder="Discord webhook URL" autocomplete="off"></div><p class="mu xs">Discord channel > Edit channel > Integrations > Webhooks > Copy URL.</p><button class="btn sm" data-act="dcconn" style="align-self:flex-start">Connect with webhook</button></details>`)}
     <div class="col" style="padding:10px 0;border-top:1px solid var(--bd)"><div class="row"><span class="grow b">WhatsApp Channel</span>${badge('Manual')}</div><p class="mu xs">WhatsApp has no posting API for channels. Studio writes the caption and you copy it.</p></div>`) : '';
   return `<div>
@@ -1056,6 +1104,13 @@ function studioView() {
   ${sec('Connected for posting', '<button class="link" data-act="push" data-p="settings">Manage</button>')}<div class="card"><div class="plats">${chips}</div></div>
   ${sec('History', '<span class="mu xs">last 10 posts</span>')}<div class="list">${hist || '<div class="empty"><p>No posts yet.</p><p class="sm">Tap Create Post to publish your first one.</p></div>'}</div></div>`;
 }
+// Caption length under each platform box: caption plus hashtags, against the same limit the server uses.
+function capCount(p, d, hasMedia) {
+  const lim = capLimit(p, hasMedia); if (!lim) return '';
+  const tags = (d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' ');
+  const n = (d.caption || '').length + (tags ? 2 + tags.length : 0);
+  return n > lim ? `${n} of ${lim} characters. Over the limit: hashtags go first, then the end is cut when posting.` : `${n} of ${lim} characters`;
+}
 function createPage() {
   const C = S.cp, busy = C.busy;
   if (C.step === 'done') {
@@ -1063,18 +1118,27 @@ function createPage() {
   }
   if (C.step === 'edit') {
     const box = (p) => { const d = C.drafts[p] || {}; return `<div class="card col"><div class="row"><span class="grow b">${PL[p]}</span>${p === 'whatsapp' ? `<button class="btn sm" data-act="cpycapd" data-p="${p}">${ic('copy', 14)} Copy</button>` : ''}</div>
-      ${p === 'youtube' ? `<div class="fld"><label>Title</label><input data-dk="${p}:title" value="${esc(d.title || '')}" maxlength="100"></div>` : ''}<div class="fld"><label>${p === 'youtube' ? 'Description' : 'Caption'}</label><textarea data-dk="${p}:caption" style="min-height:120px">${esc(d.caption || '')}</textarea></div>
+      ${p === 'youtube' ? `<div class="fld"><label>Title</label><input data-dk="${p}:title" value="${esc(d.title || '')}" maxlength="100"></div>` : ''}<div class="fld"><label>${p === 'youtube' ? 'Description' : 'Caption'}</label><textarea data-dk="${p}:caption" style="min-height:120px">${esc(d.caption || '')}</textarea></div><p class="mu xs" data-cnt="${p}">${capCount(p, d, mediaKinds(C).total > 0)}</p>
       <div class="fld"><label>Hashtags</label><input data-dk="${p}:hashtags" value="${esc((d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' '))}" autocapitalize="none"></div></div>`; };
     const n = C.plats.filter((p) => p !== 'whatsapp').length;
     return ['Check and publish', `<div class="col"><p class="mu xs">${esc(C.noteAi || 'Captions and hashtags are written from NEXA\'s own knowledge. No live trend data is used.')}</p>${C.plats.map(box).join('')}${dcPick(C)}
     <div class="card col"><div class="b sm">Teach Studio (saved for every next post)</div><div class="row"><input id="cp-l" placeholder="e.g. Always add my Instagram handle at the end"><button class="ib" data-act="cplesson" aria-label="Save">${ic('plus', 20)}</button></div>${S.lessons.filter((l) => l.tag === 'studio').map((l) => `<div class="row"><span class="grow sm">${esc(l.text)}</span><button class="ib" data-act="dell" data-id="${l.id}" aria-label="Forget">${ic('x', 16)}</button></div>`).join('')}</div>
     <div class="row"><button class="btn grow" data-act="cpredraft" ${busy ? 'disabled' : ''}>Rewrite</button><button class="btn p grow" data-act="cppub" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : n ? `Publish to ${n} platform${n > 1 ? 's' : ''}` : 'Save'}</button></div></div>`];
   }
-  const th = C.files.map((f, i) => `<div class="th">${f.type.startsWith('image/') ? `<img src="${f.url}" alt="">` : `<video src="${f.url}" muted playsinline preload="metadata"></video><span class="vt">Video</span>`}<button class="rm" data-act="cprm" data-i="${i}" aria-label="Remove">${ic('x', 14)}</button></div>`).join('');
-  const chip = (p) => { const ok = p === 'whatsapp' || isConn(p); return `<button class="chip big ${ok ? 'gon' : ''} ${C.plats.includes(p) ? 'sel' : ''}" data-act="cpplat" data-p="${p}" ${ok ? '' : 'disabled'}>${PL[p]}${ok ? '' : ' · not connected'}</button>`; };
-  return ['Create Post', `<div class="col"><div class="card col"><div class="b">Photos or video</div>${th ? `<div class="thumbs">${th}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}<input type="file" id="cp-f" accept="image/*,video/*" multiple class="sr-only" data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
+  const th = C.files.map((f, i) => `<div class="th">${f.type.startsWith('image/') ? `<img src="${f.url}" alt="">` : `<video src="${f.url}" muted playsinline preload="metadata"></video><span class="vt">Video</span>`}<span class="thn">${i === 0 ? '1 · Cover' : i + 1}</span><button class="rm" data-act="cprm" data-i="${i}" aria-label="Remove">${ic('x', 14)}</button></div>`).join('');
+  const kinds = mediaKinds(C);
+  // A platform that cannot take this media is disabled with the reason. Connected ones are picked for you (Auto-picked) and can be changed.
+  const chip = (p) => {
+    const why = capWhy(p, kinds), conn = p === 'whatsapp' || isConn(p), sel = C.plats.includes(p), off = !conn || !!why;
+    const note = why ? ` · ${why}` : !conn ? ' · not connected' : '';
+    const auto = sel && (C.auto || []).includes(p) ? ' · Auto-picked' : '';
+    return `<button class="chip big ${off ? '' : 'gon'} ${sel ? 'sel' : ''}" data-act="cpplat" data-p="${p}" ${off ? 'disabled' : ''}>${PL[p]}${note}${auto}</button>`;
+  };
+  // Order of the photos and videos. The first one is the cover (first slide). Posts keep this order.
+  const order = C.files.length > 1 ? `<div class="card col"><div class="b">Order</div><p class="mu xs">The first item is the cover. Drag the handle, or use Up and Down. Posts keep this order.</p>${C.files.map((f, i) => `<div class="cprow" data-i="${i}"><span class="cpgrip" data-i="${i}">Drag</span><span class="b sm">${i + 1}</span><span class="grow sm">${i === 0 ? 'Cover' : f.type.startsWith('video/') ? 'Video' : 'Photo'}</span><button class="btn sm" data-act="cpmove" data-i="${i}" data-to="${i - 1}" ${i === 0 ? 'disabled' : ''}>Up</button><button class="btn sm" data-act="cpmove" data-i="${i}" data-to="${i + 1}" ${i === C.files.length - 1 ? 'disabled' : ''}>Down</button></div>`).join('')}</div>` : '';
+  return ['Create Post', `<div class="col"><div class="card col"><div class="b">Photos or video</div>${th ? `<div class="thumbs">${th}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}<input type="file" id="cp-f" accept="image/*,video/*" multiple class="sr-only" data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>${order}
   <div class="card col"><div class="b">What is this post about?</div><textarea id="cp-n" data-act="cpnote" placeholder="e.g. Before/after colour grade for a wedding film. Mention that bookings are open.">${esc(C.note)}</textarea></div>
-  <div class="card col"><div class="b">Post on</div><div class="chips">${STUDIO_PL.map(chip).join('')}</div><p class="mu xs">Only connected platforms can be chosen. YouTube needs a video. Instagram needs a photo or video.</p></div>
+  <div class="card col"><div class="b">Post on</div><div class="chips">${STUDIO_PL.map(chip).join('')}</div><p class="mu xs">Connected platforms that can take these photos or videos are picked for you. A platform that cannot is shown with the reason. You can change the picks.</p></div>
   <button class="btn p w big" data-act="cpdraft" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : 'Write captions with AI'}</button></div>`];
 }
 
@@ -1518,7 +1582,7 @@ async function pollChat() {
 
 /* ---------- studio: create post ---------- */
 const MAX_FILES = 10, MAX_BYTES = 50 * 1024 * 1024;
-function cpReset() { S.cp = { files: [], note: '', plats: [], post: null, drafts: {}, results: {}, step: 'pick', busy: '' }; }
+function cpReset() { S.cp = { files: [], note: '', plats: [], auto: [], off: [], post: null, drafts: {}, results: {}, step: 'pick', busy: '' }; autoPick(S.cp); }
 async function uploadFile(f) {
   const tok = await Auth.token();
   const name = f.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
@@ -1635,15 +1699,37 @@ A.cpfiles = async (d, el) => {
     } catch (e) { toast('This file could not be added. Try another one.'); }
     if (file) S.cp.files.push({ file, url: URL.createObjectURL(file), type: file.type });
   }
+  autoPick(S.cp);
   renderStack();
 };
-A.cprm = (d) => { const f = S.cp.files.splice(+d.i, 1)[0]; if (f) URL.revokeObjectURL(f.url); renderStack(); };
-A.cpplat = (d) => { const p = d.p, C = S.cp; C.plats = C.plats.includes(p) ? C.plats.filter((x) => x !== p) : [...C.plats, p]; renderStack(); };
+A.cprm = (d) => { const f = S.cp.files.splice(+d.i, 1)[0]; if (f) URL.revokeObjectURL(f.url); autoPick(S.cp); renderStack(); };
+// Moves one photo or video to another place. The first item is the cover.
+function cpMove(from, to) {
+  const F = S.cp.files; if (from === to || from < 0 || to < 0 || from >= F.length || to >= F.length) return;
+  const [f] = F.splice(from, 1); F.splice(to, 0, f); renderStack();
+}
+A.cpmove = (d) => cpMove(+d.i, +d.to);
+// Drag by the "Drag" handle, with mouse or touch: drop on the row you want.
+let CPDRAG = null;
+document.addEventListener('pointerdown', (e) => { const g = e.target.closest?.('.cpgrip'); if (!g || e.button > 0) return; CPDRAG = +g.dataset.i; e.preventDefault(); });
+document.addEventListener('pointerup', (e) => {
+  if (CPDRAG === null) return; const from = CPDRAG; CPDRAG = null;
+  const row = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.cprow');
+  if (row) cpMove(from, +row.dataset.i);
+});
+document.addEventListener('pointercancel', () => { CPDRAG = null; });
+// A platform the member switches off stays off until they switch it on again. Turning one on or off clears its Auto-picked mark.
+A.cpplat = (d) => {
+  const p = d.p, C = S.cp; C.auto = (C.auto || []).filter((x) => x !== p); C.off = C.off || [];
+  if (C.plats.includes(p)) { C.plats = C.plats.filter((x) => x !== p); if (!C.off.includes(p)) C.off.push(p); }
+  else { C.plats = [...C.plats, p]; C.off = C.off.filter((x) => x !== p); }
+  renderStack();
+};
 A.cpnote = (d, el) => { S.cp.note = el.value; };
 A.cpnew = () => { cpReset(); renderStack(); };
 A.cpcont = async (d) => {
   const p = S.posts.find((x) => x.id === d.id); if (!p) return toast('This post is no longer available');
-  S.cp = { files: [], note: p.note || '', plats: [...(p.platforms || [])], post: p, drafts: JSON.parse(JSON.stringify(p.drafts || {})), results: {}, step: 'edit', busy: '' };
+  S.cp = { files: [], note: p.note || '', plats: [...(p.platforms || [])], auto: [], off: [], post: p, drafts: JSON.parse(JSON.stringify(p.drafts || {})), results: {}, step: 'edit', busy: '' };
   push('create');
   if (S.cp.plats.includes('discord') && dcBot()) { try { if (!S.dc) await dcLoad(); await dcSuggest(S.cp, true); } catch (e) { toast(needsBackend(e)); } renderStack(); }
 };
@@ -1651,8 +1737,9 @@ A.cpdraft = async () => {
   const C = S.cp; C.note = ($('#cp-n')?.value ?? C.note ?? '').trim();
   if (!C.plats.length) return toast('Pick at least one platform');
   if (!C.note) return toast('Write what this post is about first');
-  if (C.plats.includes('youtube') && !C.files.some((f) => f.type.startsWith('video/')) && !(C.post?.media || []).some((m) => m.type === 'video')) return toast('YouTube needs a video');
-  if (C.plats.includes('instagram') && !C.files.length && !(C.post?.media || []).length) return toast('Instagram needs a photo or video');
+  // Each platform is checked against the photos and videos: a platform that cannot take them stops the post with the reason.
+  const kinds = mediaKinds(C), bad = C.plats.find((p) => capWhy(p, kinds));
+  if (bad) return toast(`${PL[bad]} ${capWhy(bad, kinds)}`);
   C.busy = 'Writing captions…'; renderStack();
   try {
     if (!C.post) {
@@ -1690,6 +1777,10 @@ A.cppub = async () => {
 };
 document.addEventListener('input', (e) => {
   const t = e.target; if (t.matches?.('textarea[data-act="cpnote"]')) S.cp.note = t.value;
+  // Live character count under a platform's caption.
+  const dk = t.dataset?.dk; if (!dk) return;
+  const [p] = dk.split(':'), cap = document.querySelector(`[data-dk="${p}:caption"]`), tags = document.querySelector(`[data-dk="${p}:hashtags"]`), cnt = document.querySelector(`[data-cnt="${p}"]`);
+  if (cnt && cap) cnt.textContent = capCount(p, { caption: cap.value, hashtags: (tags?.value || '').split(/[\s,]+/).filter(Boolean) }, mediaKinds(S.cp).total > 0);
 });
 document.addEventListener('change', (e) => {
   const el = e.target.closest?.('[data-dk]'); if (!el) return;
