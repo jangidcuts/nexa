@@ -612,6 +612,7 @@ function micLaunch() {
 // Mic button: one tap starts, the next tap stops.
 function mic() {
   if (micOn) return micStop();
+  if (S.busy || S.up) return;  // locked while a message is with NEXA
   if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) return toast('Voice input is not supported in this browser. Type your message instead.');
   const t = $('#ctext');
   if (!t) return;
@@ -1228,14 +1229,14 @@ function chatView() {
     return `<div class="cm a${m.err ? ' bad' : ''}"><div>${md(m.content)}</div>${bar}</div>`;
   }).join('');
   const empty = `<div class="empty"><div class="ico" style="width:auto;padding:0 16px;border-radius:14px">${logoImg(16)}</div><p>NEXA is ready.</p><p class="sm mu">Ask about your clients, your leads, or what to post next. You can write in English, Hindi or Hinglish.</p></div>`;
-  return `<div class="chatwrap"><div class="cmsgs" id="cmsgs">${msgs || empty}${S.busy ? '<div class="typing"><i></i><i></i><i></i></div>' : ''}</div>
+  return `<div class="chatwrap"><div class="cmsgs" id="cmsgs">${msgs || empty}${S.busy ? `<div class="cm a wait" role="status" aria-live="polite"><span class="wspin" aria-hidden="true"></span><span id="cstat">${esc(S.busyText || 'Thinking...')}</span></div>` : ''}</div>
   <div class="mstat${micOn ? ' on' : ''}" id="micst" aria-live="polite">${micStatusText()}</div>
   <div class="cbox">
   <div class="ctray" id="ctray"${S.draft.length ? '' : ' hidden'}>${trayHtml()}</div>
   <div class="cin">
   <button class="ib" id="cattach" data-act="attach" aria-label="Attach pictures" title="Attach pictures"${attachOff() ? ' disabled' : ''}>${ic('clip', 20)}</button>
   ${micLangBtn()}
-  <button class="ib${micOn ? ' rec' : ''}" id="micb" data-act="mic" aria-label="${micOn ? 'Stop listening' : 'Start listening'}" aria-pressed="${micOn}">${ic('mic', 20)}</button>
+  <button class="ib${micOn ? ' rec' : ''}" id="micb" data-act="mic" aria-label="${micOn ? 'Stop listening' : 'Start listening'}" aria-pressed="${micOn}"${micOff() ? ' disabled' : ''}>${ic('mic', 20)}</button>
   <textarea id="ctext" data-grow rows="1" placeholder="Message NEXA…" aria-label="Message"></textarea>
   <button class="ib p" id="csend" data-act="send" aria-label="Send"${sendOff() ? ' disabled' : ''}>${ic('send', 20)}</button></div></div></div>`;
 }
@@ -1250,6 +1251,7 @@ function paintChat() {
 // Plain-English reason shown in the chat when the AI cannot answer.
 function chatErr(e) {
   const m = String(e?.message || e || '');
+  if (e?.plain) return m.slice(0, 300);
   if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return 'AI took too long to answer. Please try again.';
   if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return 'Could not reach NEXA. Check your internet connection and try again.';
   if (/Backend error (404|400)|Unknown action/.test(m)) return 'The chat needs an update on the server. The owner should redeploy the function (see SETUP.md).';
@@ -1260,8 +1262,10 @@ function chatErr(e) {
 /* ---------- pictures in chat: up to 4 per message, resized on the phone, uploaded before the message is sent ---------- */
 Object.assign(IC, { clip: 'M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5' });
 const PIC_MAX = 4, PIC_SIDE = 1600, PIC_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const attachOff = () => S.up || S.draft.length >= PIC_MAX;
-const sendOff = () => S.up || (!($('#ctext')?.value || '').trim() && !S.draft.length);
+// While a message is with NEXA (S.busy) or its pictures are uploading (S.up), attach, send and mic stay disabled. The text box stays editable.
+const micOff = () => S.busy || S.up;
+const attachOff = () => S.busy || S.up || S.draft.length >= PIC_MAX;
+const sendOff = () => S.busy || S.up || (!($('#ctext')?.value || '').trim() && !S.draft.length);
 // The picture tray: thumbnails with a remove button, and a sending state while the pictures upload.
 function trayHtml() {
   return S.draft.map((p, i) => `<div class="th${p.st === 'up' ? ' up' : ''}"><img src="${esc(p.url)}" alt="Picture ${i + 1}">${p.st === 'up' ? '<span class="thb">Sending</span>' : ''}<button class="thx" data-act="picrm" data-i="${i}" aria-label="Remove picture"${S.up ? ' disabled' : ''}>&times;</button></div>`).join('');
@@ -1271,6 +1275,7 @@ function syncComposer() {
   const t = $('#ctray'); if (t) { t.hidden = !S.draft.length; t.innerHTML = trayHtml(); }
   const a = $('#cattach'); if (a) a.disabled = attachOff();
   const s = $('#csend'); if (s) s.disabled = sendOff();
+  const m = $('#micb'); if (m) m.disabled = micOff();
 }
 // Resizes a picture to at most 1600 px on the long side, JPEG at quality 0.85.
 async function shrinkPic(file) {
@@ -1301,33 +1306,141 @@ async function uploadPic(p) {
   if (!r.ok) throw new Error('Picture upload failed');
   p.path = path; return path;
 }
+/* ---------- live status while NEXA works ----------
+   The chat asks for a stream (ndjson lines: status, ping, done, error). A plain JSON reply from an older server still works:
+   the generic stages below show while waiting. The client waits up to 160 s before it gives up. */
+const CHAT_TIMEOUT = 160000;
+const GENERIC_STAGES = [[5000, 'Working on it...'], [15000, 'Almost there...']];
+function setBusyText(t) {
+  S.busyText = t;
+  const el = $('#cstat'); if (el) el.textContent = t;
+}
+// Splits the byte stream into lines, even when a line arrives in pieces. Bad lines are skipped. onLine returns false to stop.
+function ndjsonParser(onLine) {
+  let buf = '', stopped = false;
+  const emit = (raw) => {
+    const s = raw.trim(); if (!s) return true;
+    let o; try { o = JSON.parse(s); } catch (e) { return true; }
+    if (!o || typeof o !== 'object') return true;
+    if (onLine(o) === false) { stopped = true; return false; }
+    return true;
+  };
+  return {
+    push(text) {
+      if (stopped) return false;
+      buf += text;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        if (!emit(line)) { buf = ''; return false; }
+      }
+      return true;
+    },
+    end() { const rest = buf; buf = ''; return stopped || !rest.trim() ? true : emit(rest); },
+  };
+}
+// Sends one message and reads the answer. onStatus gets each status line as it arrives.
+async function chatCall(body, onStatus) {
+  // Generic stages run until the first real status line (or until a plain JSON answer arrives).
+  let gotStatus = false;
+  const timers = GENERIC_STAGES.map(([ms, txt]) => setTimeout(() => { if (!gotStatus) setBusyText(txt); }, ms));
+  const stopGeneric = () => { gotStatus = true; timers.forEach(clearTimeout); };
+  try {
+    const t = await Auth.token();
+    const r = await fetch(`${CFG.URL}/functions/v1/${CFG.FN}`, {
+      method: 'POST',
+      headers: { apikey: CFG.KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'chat', ...body, stream: true }),
+      signal: AbortSignal.timeout(CHAT_TIMEOUT),
+    });
+    const ndjson = /application\/x-ndjson/i.test(r.headers.get('content-type') || '');
+    if (!r.ok || !ndjson || !r.body) {
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.error) throw new Error(j.error || 'Backend error ' + r.status);
+      if (typeof j.reply !== 'string') throw new Error('Backend error: no reply');
+      return j;
+    }
+    return await readChatStream(r, onStatus, stopGeneric);
+  } finally { stopGeneric(); }
+}
+async function readChatStream(r, onStatus, stopGeneric) {
+  let result = null, fail = null, finished = false;
+  const parser = ndjsonParser((o) => {
+    if (o.t === 'status') { stopGeneric(); if (typeof o.text === 'string' && o.text.trim()) onStatus(o.text.trim()); return true; }
+    if (o.t === 'done') { result = { reply: typeof o.reply === 'string' ? o.reply : '', failed: !!o.failed }; finished = true; return false; }
+    if (o.t === 'error') { fail = Object.assign(new Error(typeof o.message === 'string' && o.message ? o.message : 'AI could not answer right now. Please try again.'), { plain: true }); finished = true; return false; }
+    return true;
+  });
+  const dec = new TextDecoder();
+  const reader = r.body.getReader();
+  try {
+    while (!finished) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!parser.push(dec.decode(value, { stream: true }))) break;
+    }
+    if (!finished) { parser.push(dec.decode()); parser.end(); }
+  } catch (e) {
+    if (!finished) throw Object.assign(new Error('Connection dropped'), { dropped: true, cause: e });
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+  if (fail) throw fail;
+  if (!result) throw Object.assign(new Error('Connection dropped'), { dropped: true });
+  return result;
+}
+// The plain reason for a failed answer. A dropped connection without a known cause reads as a network problem.
+function chatFail(e) {
+  if (!e?.dropped) return chatErr(e);
+  return e.cause ? chatErr(e.cause) : 'Could not reach NEXA. Check your internet connection and try again.';
+}
+// When the connection drops, the saved history may already hold the answer. Returns the rows, or null.
+async function recoveredRows(text) {
+  const rows = await chatRows();
+  if (!rows || rows.length < 2) return null;
+  const last = rows[rows.length - 1], prev = rows[rows.length - 2];
+  if (last.role !== 'assistant' || prev.role !== 'user') return null;
+  if (text && String(prev.content || '').trim() !== text) return null;
+  return rows;
+}
 async function send(text, regen) {
   growBox($('#ctext'));  // the box was just cleared by the send button or Enter
   text = (text || '').trim();
   const pics = regen ? [] : S.draft.slice();
   if ((!text && !pics.length) || S.busy || S.up) return;
   micReset();  // a sent message ends listening and drops any late speech
+  S.busy = true; S.busyText = 'Thinking...'; syncComposer();  // locked until the answer or the error is in
   let paths = [];
   if (pics.length) {
-    S.up = true; pics.forEach((p) => (p.st = 'up')); syncComposer();
+    S.up = true; pics.forEach((p) => (p.st = 'up')); setBusyText('Sending your pictures...'); syncComposer();
     try {
       paths = await Promise.all(pics.map(async (p) => { const path = await uploadPic(p); p.st = 'done'; syncComposer(); return path; }));
     } catch (e) {
-      S.up = false; pics.forEach((p) => { if (p.st !== 'done') p.st = 'ready'; }); syncComposer();
+      S.up = false; S.busy = false; pics.forEach((p) => { if (p.st !== 'done') p.st = 'ready'; }); syncComposer();
       const t = $('#ctext'); if (t && !t.value) { t.value = text; growBox(t); }
       return toast('Pictures could not be sent. Please try again.');
     }
     S.up = false; S.draft = []; syncComposer();
   }
   if (!regen) S.chat.push({ role: 'user', content: text, images: pics.map((p) => ({ path: p.path, url: p.url })) });
-  S.busy = true; paintChat();
-  try { const body = { text }; if (paths.length) body.images = paths; const r = await fn('chat', body); S.chat.push({ role: 'assistant', content: r.reply, err: !!r.failed }); }
-  catch (e) { S.chat.push({ role: 'assistant', content: chatErr(e), err: true }); }
-  S.busy = false; paintChat(); loadAll().then(() => { if (S.tab === 'chat') paintChat(); else render(); }).catch(() => {});
+  setBusyText('Thinking...'); paintChat();
+  let errRow = null;  // a failed answer is kept on screen after the history reloads (it is not saved in the history)
+  try {
+    const body = { text }; if (paths.length) body.images = paths;
+    const r = await chatCall(body, (t) => setBusyText(t));
+    S.chat.push({ role: 'assistant', content: r.reply, err: !!r.failed });
+  } catch (e) {
+    let rows = null;
+    if (e?.dropped) rows = await recoveredRows(text).catch(() => null);
+    if (rows) setChat(rows);
+    else { errRow = { role: 'assistant', content: chatFail(e), err: true }; S.chat.push(errRow); }
+  }
+  S.busy = false; paintChat();
+  loadAll().then(() => { if (errRow && S.chat[S.chat.length - 1] !== errRow) S.chat.push(errRow); if (S.tab === 'chat') paintChat(); else render(); }).catch(() => {});
 }
 // Sending reads the text box here (the box is cleared), so the text is not lost when pictures fail.
 A.send = () => {
-  if (S.busy) return;
+  if (S.busy || S.up) return;
   const t = $('#ctext'); const v = t ? t.value : '';
   if (!v.trim() && !S.draft.length) return;
   if (t) { t.value = ''; growBox(t); }
