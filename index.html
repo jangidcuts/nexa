@@ -347,6 +347,20 @@ a.btn{text-decoration:none;color:inherit}
 .wspin{width:14px;height:14px;border-radius:50%;border:2px solid var(--bd);border-top-color:var(--tx);animation:nxspin .8s linear infinite;flex:none}
 @keyframes nxspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.wspin{animation-duration:2.4s}}
+/* public legal pages (?page=privacy, ?page=terms) */
+#legal{position:fixed;inset:0;z-index:100;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);color:var(--tx)}
+#legal .lp-w{max-width:680px;margin:0 auto;padding:calc(var(--sat) + 18px) 20px calc(var(--sab) + 40px)}
+#legal .lg-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--bd)}
+#legal .lg-brand{font-weight:700;letter-spacing:.14em;font-size:13px}
+#legal .lg-open{font-size:13px;color:var(--mu);text-decoration:underline;text-underline-offset:3px}
+#legal h1{font-size:26px;line-height:1.2;margin:22px 0 6px;font-weight:700}
+#legal .lg-up{font-size:13px;color:var(--mu);margin:0 0 18px}
+#legal .lg-body{font-size:15.5px;line-height:1.6}
+#legal .lg-body h3{font-size:17px;margin:26px 0 6px;font-weight:700}
+#legal .lg-body .li{margin:6px 0 6px 14px;position:relative}
+#legal .lg-body .li::before{content:"\2022";position:absolute;left:-14px}
+#legal .lg-foot{margin-top:34px;padding-top:14px;border-top:1px solid var(--bd);font-size:13px;color:var(--mu)}
+#legal .lg-foot a,#legal .lg-body a{color:var(--tx)}
 </style>
 </head>
 <body>
@@ -461,6 +475,7 @@ NEXA is a private, invite-only assistant that helps its owner find potential cli
 - You can disconnect any platform in Settings at any time.
 - To delete your account or data, contact ${OWNER_MAIL}.
 
+${legalGoogleSection()}
 # Contact
 ${OWNER_MAIL}` },
   terms: { title: 'Terms of Service', body: `# Terms of Service
@@ -1863,6 +1878,74 @@ A.csv = async () => {
   const a = document.createElement('a'); a.href = url; a.download = 'nexa-my-clients.csv'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000); toast(`Downloaded ${rows.length} clients`);
 };
+/* ---------- public legal pages: ?page=privacy and ?page=terms (links for the Google consent screen) ----------
+ * Opens without login, before the login screen and the app, for logged-out and logged-in visitors alike.
+ * The text comes from the legal_pages table when it can be read without login; otherwise (or on any failure)
+ * the built-in LEGAL_DEFAULT text is shown, so the page always renders, even offline.
+ */
+const LEGAL_UPDATED = '2026-12-03'; // date of the built-in texts
+const LEGAL_PAGE_SLUGS = ['privacy', 'terms'];
+
+// Google user data section. It is part of the built-in Privacy text, and it is shown below a customized Privacy text that does not contain it.
+function legalGoogleSection() {
+  return `# Google user data
+- NEXA uses Gmail access only to send the outreach emails you approve, and to read replies to those email threads.
+- NEXA uses YouTube access only so the owner can post and edit videos on the owner's own channel.
+- Google user data is not sold, is not used for ads, and is not shared, except as needed to run the service.
+- Google user data is stored privately for each user. Each user sees only their own data.
+- You can disconnect your Google account in Settings at any time. To ask for deletion of your data, email ${OWNER_MAIL}.
+
+NEXA's use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.
+`;
+}
+
+// The page name from ?page=privacy (or #privacy); null for every other address, which keeps the normal login and app.
+function legalRoute() {
+  const q = new URLSearchParams(location.search).get('page'), h = location.hash.replace(/^#\/?/, '');
+  return [q, h].map((v) => String(v || '').trim().toLowerCase()).find((v) => LEGAL_PAGE_SLUGS.includes(v)) || null;
+}
+
+// The public copy from the database. Reading it needs no login. Returns null when it cannot be read in time.
+async function legalFromDb(slug) {
+  try {
+    const r = await fetch(`${CFG.URL}/rest/v1/legal_pages?select=*&slug=eq.${slug}`, { headers: { apikey: CFG.KEY }, signal: AbortSignal.timeout(4000) });
+    const rows = r.ok ? await r.json() : null;
+    const row = Array.isArray(rows) ? rows[0] : null;
+    return row && row.title && row.body ? row : null;
+  } catch (e) { return null; }
+}
+
+const legalDate = (v) => {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v + 'T12:00:00') : new Date(v);
+  return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+};
+
+async function showLegalPage(slug) {
+  $('#splash')?.remove();
+  const page = document.createElement('main');
+  page.id = 'legal';
+  page.innerHTML = '<div class="lp-w"><div class="lg-top"><span class="lg-brand">NEXA</span><a class="lg-open" href="./">Open NEXA</a></div><p class="mu sm">Loading…</p></div>';
+  document.body.appendChild(page);
+
+  const def = LEGAL_DEFAULT[slug];
+  const row = await legalFromDb(slug);
+  const title = row ? row.title : def.title;
+  let body = row ? row.body : def.body;
+  if (slug === 'privacy' && !body.includes('Google API Services User Data Policy')) body = body.trimEnd() + '\n\n' + legalGoogleSection();
+  // The page already shows the title as its heading, so a leading heading with the same text is dropped.
+  const firstLine = body.trimStart().split('\n')[0];
+  if (firstLine.trim() === '# ' + String(title).trim()) body = body.trimStart().slice(firstLine.length);
+  const updated = legalDate(row?.updated_at || LEGAL_UPDATED);
+
+  document.title = `${title} | NEXA`;
+  page.innerHTML = `<div class="lp-w">
+    <div class="lg-top"><span class="lg-brand">NEXA</span><a class="lg-open" href="./">Open NEXA</a></div>
+    <h1>${esc(title)}</h1>
+    <p class="lg-up">Last updated ${esc(updated)}</p>
+    <div class="lg-body">${mdLite(body)}</div>
+    <div class="lg-foot"><a href="?page=privacy">Privacy Policy</a> · <a href="?page=terms">Terms of Service</a></div>
+  </div>`;
+}
 async function saveTarget(id, v) { try { await db(`services?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ daily_target: v }) }); S.services.find((s) => s.id === id).daily_target = v; render(); toast('Target set to ' + v); } catch (e) { toast(e.message); } }
 document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.tagName === 'SELECT' || el.tagName === 'INPUT') return; if (el.tagName === 'A') return; A[el.dataset.act]?.(el.dataset, el); });
 document.addEventListener('change', (e) => { const el = e.target.closest('select[data-act],input[data-act]'); if (el) A[el.dataset.act]?.(el.dataset, el); });
@@ -1870,6 +1953,8 @@ document.addEventListener('keydown', (e) => { if (e.target.id === 'lg-p' && e.ke
 
 /* ---------- boot ---------- */
 (async function boot() {
+  const legal = legalRoute();
+  if (legal) return showLegalPage(legal);
   brandApply(); $('#snd').src = SND; setTheme(localStorage.getItem('nexa.theme') || 'dark');
   const oauthReturn = /access_token|error_description|[?&]error=/.test(location.hash + location.search);
   const err = Auth.fromUrl(), logged = !!Auth.get();
