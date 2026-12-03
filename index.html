@@ -840,6 +840,11 @@ const PL = { bluesky: 'Bluesky', mastodon: 'Mastodon', gmail: 'Gmail', threads: 
 const STUDIO_PL = ['youtube', 'instagram', 'facebook', 'threads', 'x', 'telegram', 'discord', 'whatsapp'];
 /* Media rules per platform. Same numbers as CAPS in the server code (keep both in step).
    max = most files, img / vid = most photos / videos, mixed = photos and videos in one post. */
+// Thumbnails: the platforms that take one, and which picture each gets (wide 16:9, tall 9:16 cover, small for Telegram).
+const THUMB_FOR = { youtube: 'wide', facebook: 'wide', instagram: 'tall', telegram: 'small' };
+const THUMB_PL = Object.keys(THUMB_FOR);
+// A thumbnail is offered only for a single video post on a platform that takes one.
+const thumbWanted = (C) => C.files.length === 1 && C.files[0].type.startsWith('video/') && C.plats.some((p) => THUMB_PL.includes(p));
 const CAPS = {
   youtube: { label: 'YouTube', max: 1, img: 0, vid: 1, mixed: false },
   instagram: { label: 'Instagram', max: 10, img: 10, vid: 10, mixed: true },
@@ -1091,7 +1096,7 @@ const dcResLine = (p, r) => `<div class="res"><span class="pn">${PL[p] || p}</sp
 // AI pick line: says what the AI chose and why, or that the owner changed the picks.
 const dcAiLine = (C) => { const a = C.dcAi; if (!a) return ''; if (a.manual) return '<p class="mu xs">You chose these channels.</p>'; if (a.ids?.length) return `<p class="xs">${badge('AI picked', 'gok')} ${esc(a.reason || '')}</p>`; return a.reason ? `<p class="mu xs">${esc(a.reason)}</p>` : ''; };
 const dcPick = (C) => !C.plats.includes('discord') || !dcBot() ? '' : `<div class="card col"><div class="row"><span class="grow b">Discord channels</span><button class="link" data-act="dcrefresh" style="padding:0">Refresh</button>${(S.dc?.channels || []).length ? '<button class="btn sm" data-act="dcsuggest">Re-pick with AI</button>' : ''}</div>${(S.dc?.channels || []).length ? `<div class="chips">${S.dc.channels.map((c) => `<button class="chip big ${(C.dcSel || []).includes(c.id) ? 'sel' : ''}" data-act="cpdc" data-id="${esc(c.id)}">#${esc(c.name)}</button>`).join('')}</div>${dcAiLine(C)}<p class="mu xs">Tap the channels to post in. Each channel gets its own result.</p>` : '<p class="mu xs">No channels loaded yet. Tap Refresh.</p>'}</div>`;
-const resLine = (p, r, post) => Array.isArray(r.channels) ? dcResLine(p, r) : `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.status === 'posted' ? `<span class="okc">Posted</span>${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}` : r.status === 'manual' ? `Copy and post it yourself <button class="link" data-act="cpycap" data-id="${post.id}" data-p="${p}" style="padding:0 0 0 6px">Copy caption</button>` : `<span class="bad">${esc(r.error || 'Failed')}</span>`}</span></div>`;
+const resLine = (p, r, post) => Array.isArray(r.channels) ? dcResLine(p, r) : `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.status === 'posted' ? `<span class="okc">Posted</span>${r.thumb && r.thumb.ok === false ? `, thumbnail failed: ${esc(r.thumb.error || 'unknown reason')}` : ''}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}` : r.status === 'manual' ? `Copy and post it yourself <button class="link" data-act="cpycap" data-id="${post.id}" data-p="${p}" style="padding:0 0 0 6px">Copy caption</button>` : `<span class="bad">${esc(r.error || 'Failed')}</span>`}</span></div>`;
 function studioView() {
   if (!S.owner) return ownerLine();
   const thumb = (p) => { const m = (p.media || [])[0]; return m ? (m.type === 'image' ? `<img class="hthumb" src="${esc(m.url)}" alt="" loading="lazy">` : `<span class="hthumb">${ic('play', 20)}</span>`) : `<span class="hthumb">${ic('file', 20)}</span>`; };
@@ -1111,6 +1116,16 @@ function capCount(p, d, hasMedia) {
   const n = (d.caption || '').length + (tags ? 2 + tags.length : 0);
   return n > lim ? `${n} of ${lim} characters. Over the limit: hashtags go first, then the end is cut when posting.` : `${n} of ${lim} characters`;
 }
+// The thumbnail card on the pick step (single video posts only). The picture is cropped from the middle.
+function thumbCard(C) {
+  const T = C.thumbs, names = C.plats.filter((p) => THUMB_PL.includes(p)).map((p) => PL[p]).join(', ');
+  return `<div class="card col"><div class="b">Thumbnail (optional)</div><p class="mu xs">For ${esc(names)}. Cropped from the middle of your picture: 16:9 for YouTube and Facebook, 9:16 for the Instagram cover. Without one, the post still goes out.</p>${T ? `<img src="${esc(T.wide.url)}" alt="Thumbnail preview" style="width:100%;max-width:320px;border-radius:12px"><div class="row"><button class="btn sm" data-act="cpthumbpick" ${C.thumbBusy ? 'disabled' : ''}>Change</button><button class="btn sm" data-act="cpthumbrm">Remove</button></div>` : `<div class="row"><button class="btn sm" data-act="cpthumbpick" ${C.thumbBusy ? 'disabled' : ''}>${ic('upload', 16)} ${C.thumbBusy ? esc(C.thumbBusy) : 'Add thumbnail'}</button></div>`}<input type="file" id="cp-th" accept="image/*" class="sr-only" data-act="cpthumbfile"></div>`;
+}
+// The one-time question before publishing, when a thumbnail would help and none is set.
+function thumbAsk(C) {
+  const names = C.plats.filter((p) => THUMB_PL.includes(p)).map((p) => PL[p]).join(' and ');
+  return `<div class="card col" role="alert"><div class="b">Add a thumbnail for ${esc(names)}?</div><p class="mu xs">A picture of your choice shows as the video's thumbnail. Without one, the platform picks a frame. You can also post without it.</p><div class="row"><button class="btn p grow" data-act="cpthumbask" ${C.thumbBusy ? 'disabled' : ''}>Add</button><button class="btn grow" data-act="cpthumbskip" ${C.busy ? 'disabled' : ''}>Skip, post without</button></div><input type="file" id="cp-th" accept="image/*" class="sr-only" data-act="cpthumbfile"></div>`;
+}
 function createPage() {
   const C = S.cp, busy = C.busy;
   if (C.step === 'done') {
@@ -1121,7 +1136,7 @@ function createPage() {
       ${p === 'youtube' ? `<div class="fld"><label>Title</label><input data-dk="${p}:title" value="${esc(d.title || '')}" maxlength="100"></div>` : ''}<div class="fld"><label>${p === 'youtube' ? 'Description' : 'Caption'}</label><textarea data-dk="${p}:caption" style="min-height:120px">${esc(d.caption || '')}</textarea></div><p class="mu xs" data-cnt="${p}">${capCount(p, d, mediaKinds(C).total > 0)}</p>
       <div class="fld"><label>Hashtags</label><input data-dk="${p}:hashtags" value="${esc((d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' '))}" autocapitalize="none"></div></div>`; };
     const n = C.plats.filter((p) => p !== 'whatsapp').length;
-    return ['Check and publish', `<div class="col"><p class="mu xs">${esc(C.noteAi || 'Captions and hashtags are written from NEXA\'s own knowledge. No live trend data is used.')}</p>${C.plats.map(box).join('')}${dcPick(C)}
+    return ['Check and publish', `<div class="col"><p class="mu xs">${esc(C.noteAi || 'Captions and hashtags are written from NEXA\'s own knowledge. No live trend data is used.')}</p>${C.plats.map(box).join('')}${C.askThumb ? thumbAsk(C) : ''}${dcPick(C)}
     <div class="card col"><div class="b sm">Teach Studio (saved for every next post)</div><div class="row"><input id="cp-l" placeholder="e.g. Always add my Instagram handle at the end"><button class="ib" data-act="cplesson" aria-label="Save">${ic('plus', 20)}</button></div>${S.lessons.filter((l) => l.tag === 'studio').map((l) => `<div class="row"><span class="grow sm">${esc(l.text)}</span><button class="ib" data-act="dell" data-id="${l.id}" aria-label="Forget">${ic('x', 16)}</button></div>`).join('')}</div>
     <div class="row"><button class="btn grow" data-act="cpredraft" ${busy ? 'disabled' : ''}>Rewrite</button><button class="btn p grow" data-act="cppub" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : n ? `Publish to ${n} platform${n > 1 ? 's' : ''}` : 'Save'}</button></div></div>`];
   }
@@ -1139,6 +1154,7 @@ function createPage() {
   return ['Create Post', `<div class="col"><div class="card col"><div class="b">Photos or video</div>${th ? `<div class="thumbs">${th}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}<input type="file" id="cp-f" accept="image/*,video/*" multiple class="sr-only" data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>${order}
   <div class="card col"><div class="b">What is this post about?</div><textarea id="cp-n" data-act="cpnote" placeholder="e.g. Before/after colour grade for a wedding film. Mention that bookings are open.">${esc(C.note)}</textarea></div>
   <div class="card col"><div class="b">Post on</div><div class="chips">${STUDIO_PL.map(chip).join('')}</div><p class="mu xs">Connected platforms that can take these photos or videos are picked for you. A platform that cannot is shown with the reason. You can change the picks.</p></div>
+  ${thumbWanted(C) ? thumbCard(C) : ''}
   <button class="btn p w big" data-act="cpdraft" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : 'Write captions with AI'}</button></div>`];
 }
 
@@ -1582,7 +1598,7 @@ async function pollChat() {
 
 /* ---------- studio: create post ---------- */
 const MAX_FILES = 10, MAX_BYTES = 50 * 1024 * 1024;
-function cpReset() { S.cp = { files: [], note: '', plats: [], auto: [], off: [], post: null, drafts: {}, results: {}, step: 'pick', busy: '' }; autoPick(S.cp); }
+function cpReset() { S.cp = { files: [], note: '', plats: [], auto: [], off: [], post: null, drafts: {}, results: {}, step: 'pick', busy: '', thumbs: null, thumbBusy: '', askThumb: false, thumbAsked: false }; autoPick(S.cp); }
 async function uploadFile(f) {
   const tok = await Auth.token();
   const name = f.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
@@ -1750,7 +1766,7 @@ A.cpdraft = async () => {
       await db(`studio_posts?id=eq.${C.post.id}`, { method: 'PATCH', body: JSON.stringify({ note: C.note, platforms: C.plats }) });
       C.post.note = C.note; C.post.platforms = [...C.plats];
     }
-    const r = await fn('studio_draft', { post_id: C.post.id });
+    const r = await fn('studio_draft', { post_id: C.post.id, has_thumb: !!C.thumbs });
     C.drafts = r.drafts || {}; C.noteAi = r.note; C.step = 'edit';
     if (C.plats.includes('discord') && dcBot()) { if (!S.dc) await dcLoad(); if (!C.dcAi?.manual) await dcSuggest(C, true); }
   } catch (e) { toast(needsBackend(e)); }
@@ -1764,12 +1780,46 @@ A.cplesson = async () => {
   try { await db('lessons', { method: 'POST', body: JSON.stringify({ user_id: S.uid, text: v.slice(0, 300), tag: 'studio' }) }); el.value = ''; await loadAll(); renderStack(); toast('Saved. NEXA will use this in every next post.'); }
   catch (e) { toast(e.message); }
 };
+/* ---------- thumbnails ---------- */
+// Three crops of one picture: wide 1280x720 (YouTube, Facebook), tall 720x1280 (Instagram cover), small 320x180 (Telegram).
+const THUMB_SIZES = { wide: [1280, 720], tall: [720, 1280], small: [320, 180] };
+function thumbCrop(src, w, h) {
+  const sw = Math.min(src.width, src.height * w / h), sh = sw * h / w, c = document.createElement('canvas');
+  c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high';
+  x.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, w, h); return c;
+}
+async function thumbMake(src, key) {
+  const [w, h] = THUMB_SIZES[key], c = thumbCrop(src, w, h); let q = key === 'small' ? 0.85 : 0.9, blob = await canvasBlob(c, 'image/jpeg', q);
+  while (blob.size > 1.9e6 && q > 0.5) { q -= 0.1; blob = await canvasBlob(c, 'image/jpeg', q); }
+  return await uploadFile({ file: new File([blob], `thumb-${key}-${Date.now()}.jpg`, { type: 'image/jpeg' }), type: 'image/jpeg' });
+}
+// The thumbnail each selected platform gets, sent with the publish request. Empty when none is set.
+function thumbPayload(C) { if (!C.thumbs || !thumbWanted(C)) return {}; const o = {}; for (const p of C.plats) if (THUMB_FOR[p]) o[p] = C.thumbs[THUMB_FOR[p]]; return o; }
+A.cpthumbpick = () => $('#cp-th')?.click();
+A.cpthumbask = () => $('#cp-th')?.click();
+A.cpthumbrm = () => { S.cp.thumbs = null; S.cp.thumbAsked = true; renderStack(); };
+A.cpthumbskip = () => { S.cp.thumbAsked = true; S.cp.askThumb = false; return A.cppub(); };
+A.cpthumbfile = async (d, el) => {
+  const f = el.files?.[0]; el.value = ''; if (!f) return;
+  if (!/^image\//.test(f.type)) return toast('Pick a photo for the thumbnail');
+  if (f.size > MAX_BYTES) return toast('The picture is larger than 50 MB');
+  const C = S.cp; C.thumbBusy = 'Preparing…'; renderStack();
+  try {
+    const src = await orientedPhoto(f);
+    const [wide, tall, small] = await Promise.all([thumbMake(src, 'wide'), thumbMake(src, 'tall'), thumbMake(src, 'small')]);
+    C.thumbs = { wide, tall, small };
+    if (C.askThumb) { C.askThumb = false; toast('Thumbnail added. Press Publish when ready.'); }
+  } catch (e) { toast('This picture could not be used. Try another one.'); }
+  C.thumbBusy = ''; renderStack();
+};
 A.cppub = async () => {
   const C = S.cp; if (!C.post || C.busy) return;
+  // Asked once per post: a video post on a platform that takes a thumbnail, with none set. Skipping posts without one.
+  if (thumbWanted(C) && !C.thumbs && !C.thumbAsked) { C.askThumb = true; renderStack(); return; }
   C.busy = 'Publishing…'; renderStack();
   try {
     if (C.plats.includes('discord') && dcBot() && !(C.dcSel || []).length) throw new Error('Pick at least one Discord channel');
-    const r = await fn('studio_publish', { post_id: C.post.id, drafts: C.drafts, discord_channels: C.dcSel || [] });
+    const r = await fn('studio_publish', { post_id: C.post.id, drafts: C.drafts, discord_channels: C.dcSel || [], thumbs: thumbPayload(C) });
     C.results = r.results || {}; C.step = 'done'; await loadAll();
     toast('Done. See the results.');
   } catch (e) { toast(needsBackend(e)); }
