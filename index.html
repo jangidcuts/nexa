@@ -427,6 +427,9 @@ button.busy>:not(.bsp){visibility:hidden}
 .btn.wh{background:#fff;color:#111;border-color:#fff}
 .pub-ov{position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
 .pub-ov .pub-box{width:100%;max-width:440px;display:flex;flex-direction:column;gap:10px}
+.pub-row{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}.pub-row .grow{min-width:0}
+.pub-ok,.pub-bad{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700;flex:0 0 auto}.pub-ok{background:#22c55e}.pub-bad{background:#ef4444}
+.pub-row .wspin{flex:0 0 auto}.pv-shorts-top{padding:4px 12px;opacity:.8}
 </style>
 </head>
 <body>
@@ -1228,6 +1231,13 @@ function pvBar(C, pl, rat) {
   const tools = (n > 1 || hasPhoto) ? `<div class="pv-bar">${n > 1 ? '<button class="btn sm" data-act="cpview" data-dir="-1">Move left</button><button class="btn sm" data-act="cpview" data-dir="1">Move right</button>' : ''}${hasPhoto ? `<button class="btn sm" data-act="cpadjust" data-p="${pl}" ${rat === 'orig' ? 'disabled' : ''}>Move and zoom</button>` : ''}</div>` : '';
   return `${dots}${nav}${tools}`;
 }
+// The first video of the post, from the picked file or the saved post: its width, height and length.
+function vidOf(C) {
+  const v = C.files.length ? C.files.find((f) => f.kind === 'video') : (C.post?.media || []).find((m) => m.type === 'video');
+  return v ? { w: +v.w || 0, h: +v.h || 0, dur: +v.dur || 0 } : null;
+}
+// A YouTube Short: one vertical video (9:16 class) up to 60 seconds. Same rule as the server.
+function vidShort(C) { const v = vidOf(C); return !!(v && v.w && v.h && v.dur && v.h / v.w >= 1.7 && v.h / v.w <= 1.85 && v.dur <= 60); }
 // The platform's own look: header, media in its shape, action icons and the caption as it shows there.
 function pvMock(C, pl, rat, d) {
   const i = connOf(pl), user = esc(String(i?.account_label || PL[pl] || '').replace(/\s*\(bot\)$/, ''));
@@ -1236,18 +1246,19 @@ function pvMock(C, pl, rat, d) {
   const media = `<div class="pv-track">${pvSlides(C, pl, rat)}</div>${pvBar(C, pl, rat)}`;
   const cap = `<span class="pv-cx" data-mk="${pl}:caption">${esc(pvCapText(d))}</span>`;
   const act = (...ks) => `<div class="pv-act">${ks.map((k) => pvIco(k)).join('')}</div>`;
+  if (pl === 'youtube' && vidShort(C)) { const tag = /#shorts/i.test(`${d.title || ''} ${d.caption || ''}`) ? '' : ' #Shorts'; return `<div class="pv-shorts-top xs"><span class="b">Shorts</span></div>${media}<div class="pv-yt-title sm" data-mk="youtube:title">${esc(d.title || '')}</div><div class="pv-desc xs">${cap}${esc(tag)}</div><div class="xs" style="opacity:.65;padding:2px 12px 12px">${user} · Shorts</div>`; }
   if (pl === 'youtube') return `${media}<div class="pv-yt-title" data-mk="youtube:title">${esc(d.title || '')}</div><div class="xs" style="padding:2px 12px 0;opacity:.65">${user} · Just now</div><div class="pv-desc sm">${cap}</div><div class="yt-thumb" style="padding:10px 12px 12px"><span class="xs mu">Thumbnail</span>${C.thumbs?.wide ? `<img src="${C.thumbs.wide.url}" alt="Thumbnail">` : '<div class="yt-th">No thumbnail yet</div>'}</div>`;
   if (pl === 'facebook') return `${head('Just now · Public')}<div class="pv-line">${cap}</div>${media}<div class="pv-fbact">${pvIco('heart', 18)}<span>Like</span>${pvIco('comment', 18)}<span>Comment</span>${pvIco('share', 18)}<span>Share</span></div>`;
   if (pl === 'threads') return `${head('Just now')}<div class="pv-line">${cap}</div>${media}${act('heart', 'comment', 'repost', 'send')}`;
   if (pl === 'x') return `${head('Just now')}<div class="pv-line">${cap}</div>${media}${act('comment', 'repost', 'heart', 'share')}`;
   if (pl === 'telegram' || pl === 'whatsapp') return `<div class="pv-bubble">${media}<div class="pv-line">${cap}</div><div class="pv-time xs">12:00</div></div>`;
   if (pl === 'discord') return `${head('Today at 12:00')}<div class="pv-line">${cap}</div>${media}`;
-  return `${head('')}${media}<div class="pv-act">${pvIco('heart')}${pvIco('comment')}${pvIco('send')}<span class="grow"></span>${pvIco('save')}</div><div class="pv-line"><b>${user}</b> ${cap}</div>`;
+  return `${head(pl === 'instagram' && vidOf(C) ? 'Reel' : '')}${media}<div class="pv-act">${pvIco('heart')}${pvIco('comment')}${pvIco('send')}<span class="grow"></span>${pvIco('save')}</div><div class="pv-line"><b>${user}</b> ${cap}</div>`;
 }
 // Preview: one platform at a time, full width, shown the way the platform shows it. Its shape picker, its caption box with Regenerate, and its own media controls. Unsupported platforms are faded, with the reason.
 function cpPreview(C) {
   const kinds = mediaKinds(C), pl = pvPl(C), rat = pRatio(C, pl), why = capWhy(pl, kinds), d = C.drafts[pl] || {};
-  const chips = STUDIO_PL.map((p) => { const w = capWhy(p, kinds); return `<button class="chip ${p === pl ? 'sel' : ''} ${w ? 'fade' : ''}" data-act="cpprev" data-p="${p}">${PL[p]}${w ? ` · ${esc(w)}` : ''}</button>`; }).join('') + [['linkedin', 'LinkedIn'], ['bluesky', 'Bluesky'], ['mastodon', 'Mastodon']].map(([, n]) => `<button class="chip fade" disabled>${n} · not posted by NEXA</button>`).join('');
+  const chips = STUDIO_PL.map((p) => { const w = capWhy(p, kinds) || (p !== 'whatsapp' && !isConn(p) ? 'not connected' : ''); return `<button class="chip ${p === pl ? 'sel' : ''} ${w ? 'fade' : ''}" data-act="cpprev" data-p="${p}">${PL[p]}${w ? ` · ${esc(w)}` : ''}</button>`; }).join('') + [['linkedin', 'LinkedIn'], ['bluesky', 'Bluesky'], ['mastodon', 'Mastodon']].map(([, n]) => `<button class="chip fade" disabled>${n} · not posted by NEXA</button>`).join('');
   const shapes = PLAT_RATIOS[pl] || [];
   const shape = shapes.length > 1 ? `<div class="pv-shape"><span class="xs mu">Shape for ${esc(PL[pl])}</span><div class="chips">${shapes.map((k) => `<button class="chip ${k === rat ? 'sel' : ''}" data-act="cppr" data-p="${pl}" data-r="${k}">${k === 'orig' ? 'Original' : k}</button>`).join('')}</div></div>` : '';
   const rg = (f) => `<button class="btn sm" data-act="cpregen" data-p="${pl}" data-f="${f}" ${C.regen ? 'disabled' : ''}>${C.regen === `${pl}:${f}` ? 'Writing…' : 'Regenerate'}</button>`;
@@ -1780,7 +1791,7 @@ async function cpRun(it) {
       const file = it.kind === 'video' ? it.src : new File([it.src], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
       const media = await uploadFile({ file, type: file.type });
       if (!S.cp.files.includes(it)) return;
-      it.media = media; it.status = 'ok'; it.err = ''; return;
+      it.media = it.kind === 'video' ? { ...media, w: it.w || 0, h: it.h || 0, dur: it.dur || 0 } : media; it.status = 'ok'; it.err = ''; return;
     } catch (e) { await cpSleep(600 * (t + 1)); }
   }
   if (S.cp.files.includes(it)) { it.status = 'err'; it.err = 'Could not upload. Tap Retry.'; }
@@ -1794,6 +1805,17 @@ function cpPump() {
   if (started) renderStack();
 }
 function cpQueue(it) { if (!it.src || it.status === 'busy' || CP_WAIT.includes(it)) return; it.status = 'wait'; it.err = ''; CP_WAIT.push(it); cpPump(); }
+// Reads a video's width, height and length from the file (in the browser). Zero when the browser cannot read it.
+function videoMeta(file) {
+  return new Promise((ok) => {
+    const url = URL.createObjectURL(file), v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
+    const done = (m) => { clearTimeout(t); URL.revokeObjectURL(url); ok(m); };
+    const t = setTimeout(() => done({ w: 0, h: 0, dur: 0 }), 8000);
+    v.onloadedmetadata = () => done({ w: v.videoWidth || 0, h: v.videoHeight || 0, dur: isFinite(v.duration) ? v.duration : 0 });
+    v.onerror = () => done({ w: 0, h: 0, dur: 0 });
+    v.src = url;
+  });
+}
 // Prepares a photo (orientation applied, 2048 px) in order, then queues its upload. Videos go straight to the queue.
 function cpProcess(it, f) {
   it.orig = f;
@@ -1805,7 +1827,7 @@ function cpProcess(it, f) {
         it.w = c.width; it.h = c.height;
         it.src = await canvasBlob(c, 'image/jpeg', 0.9);
         it.view = URL.createObjectURL(it.src);
-      } else it.src = f;
+      } else { const m = await videoMeta(f); it.w = m.w; it.h = m.h; it.dur = m.dur; it.src = f; }
       it.status = 'wait'; it.err = ''; CP_WAIT.push(it); cpPump();
     } catch (e) { it.status = 'err'; it.err = 'This file could not be opened. Try a JPEG or PNG.'; }
     renderStack();
@@ -1823,7 +1845,7 @@ A.cpfiles = async (d, el) => {
     if (C.files.length >= MAX_FILES) { toast('Up to 10 files per post'); break; }
     if (!/^(image|video)\//.test(f.type)) { toast(`${f.name} is not a photo or video`); continue; }
     if (f.size > MAX_BYTES) { toast(`${f.name} is larger than 50 MB`); continue; }
-    const it = { id: Math.random().toString(36).slice(2), kind: f.type.startsWith('video/') ? 'video' : 'image', type: f.type, url: URL.createObjectURL(f), view: '', status: 'proc', err: '', media: null, crop: {}, src: null, w: 0, h: 0, orig: null };
+    const it = { id: Math.random().toString(36).slice(2), kind: f.type.startsWith('video/') ? 'video' : 'image', type: f.type, url: URL.createObjectURL(f), view: '', status: 'proc', err: '', media: null, crop: {}, src: null, w: 0, h: 0, dur: 0, orig: null };
     C.files.push(it);
     cpProcess(it, f);
   }
@@ -1937,7 +1959,8 @@ A.cpregen = async (d) => {
   C.regen = `${p}:${f}`; renderStack();
   try {
     const rk = `${p}:${f}`; C.rounds = C.rounds || {}; C.rounds[rk] = (C.rounds[rk] || 1) + 1;
-    const r = await fn('regenerate_caption', { post_id: C.post?.id || '', note: C.note || '', platform: p, field: f, current: cur, has_media: C.files.length > 0, has_video: C.files.some((x) => x.kind === 'video'), round: C.rounds[rk] });
+    const seen0 = C.wai && C.wai.key === waiKey(C) && C.wai.summary ? [C.note || '', `What the photos or video show: ${C.wai.summary}`].filter(Boolean).join('\n').slice(0, 1000) : (C.note || '');
+    const r = await fn('regenerate_caption', { post_id: C.post?.id || '', note: seen0, platform: p, field: f, current: cur, has_media: C.files.length > 0, has_video: C.files.some((x) => x.kind === 'video'), round: C.rounds[rk] });
     if (f === 'title') dr.title = r.text; else dr.caption = r.text;
     toast('New text ready. Check it, then publish.');
   } catch (e) { toast(needsBackend(e)); }
@@ -1952,7 +1975,8 @@ async function uploadFile(f) {
   return { path, url: `${CFG.URL}/storage/v1/object/public/studio/${path}`, type: f.type.startsWith('video/') ? 'video' : 'image', mime: f.type, size: f.file.size };
 }
 const capOf = (post, p) => capText((post?.drafts || {})[p] || {});
-A.create = () => { if (S.owner) cpReset(); push('create'); };
+// Coming back to Create keeps an unfinished post (media, platforms, captions, crops). A finished or missing one starts clean.
+A.create = () => { if (S.owner && (!S.cp || S.cp.step === 'done')) cpReset(); push('create'); };
 A.cppick = () => $('#cp-f')?.click();
 /* Photo and video picks: preview first, nothing is uploaded until the member presses Upload. */
 const canvasBlob = (c, type, q) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('encode'))), type, q));
@@ -2081,11 +2105,7 @@ A.cpdraft = async () => {
   // Waits for every photo and video to finish uploading. A failed one stops here with a message.
   C.busy = C.files.some((f) => f.status !== 'ok') ? 'Uploading…' : 'Writing captions…'; renderStack();
   try { await cpAllDone(); } catch (e) { C.busy = ''; C.busyBtn = ''; renderStack(); return toast(e.message); }
-  // Staged labels: one per platform, cycling while the answer is on its way. These are timed labels, not live progress.
-  const names = C.plats.map((p) => PL[p] || p); let k = 0;
-  const stage = () => { C.busy = `Writing caption for ${names[k % names.length]}…`; k++; cpBusyText(C.busy); };
-  C.busy = `Writing caption for ${names[0]}…`; renderStack();
-  const tm = setInterval(stage, 2500);
+  const plats = [...C.plats], failed = [];
   try {
     if (!C.post) {
       const media = C.files.map((f) => f.media);
@@ -2095,13 +2115,20 @@ A.cpdraft = async () => {
       await db(`studio_posts?id=eq.${C.post.id}`, { method: 'PATCH', body: JSON.stringify({ note: C.note, platforms: C.plats }) });
       C.post.note = C.note; C.post.platforms = [...C.plats];
     }
-    const r = await fn('studio_draft', { post_id: C.post.id, has_thumb: !!C.thumbs });
-    C.drafts = r.drafts || {}; C.noteAi = r.note;
+    // One request per platform. The button and the busy line name the platform being written right now.
+    for (const p of plats) {
+      C.busy = `Writing caption for ${PL[p] || p}…`; renderStack(); cpBusyText(C.busy);
+      try {
+        const r = await fn('studio_draft', { post_id: C.post.id, only: p, has_thumb: !!C.thumbs });
+        C.drafts = { ...(C.drafts || {}), ...(r.drafts || {}) }; C.noteAi = r.note;
+      } catch (e) { failed.push(PL[p] || p); }
+    }
     // First write stays on this step with a button to view; a rewrite from the check step stays there.
-    if (C.step === 'edit') { C.step = 'edit'; } else { C.ready = true; }
+    if (C.step !== 'edit' && failed.length < plats.length) C.ready = true;
     if (C.plats.includes('discord') && dcBot()) { if (!S.dc) await dcLoad(); if (!C.dcAi?.manual) await dcSuggest(C, true); }
   } catch (e) { toast(needsBackend(e)); }
-  clearInterval(tm); C.busy = ''; C.busyBtn = ''; renderStack();
+  C.busy = ''; C.busyBtn = ''; renderStack();
+  if (failed.length) toast(`Caption not written for ${failed.join(', ')}. Tap Write again.`);
   if (C.ready) toast('Captions generated, tap to view');
 };
 A.cpshow = () => { S.cp.step = 'edit'; S.cp.ready = false; renderStack(); };
@@ -2110,10 +2137,12 @@ A.cpredraft = () => A.cpdraft();
 function cpBusyText(t) { const b = document.querySelector(`[data-act="${S.cp.busyBtn === 'wai' ? 'cpwrite' : 'cpdraft'}"]`); if (b) b.textContent = t; }
 const blobB64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('frame')); r.readAsDataURL(b); });
 // Up to three still frames: photos as they are, a video at about half a second. Sent only for writing text; nothing is stored.
+// The analysis cache key: the picked files (name, size, date). Same files, same analysis.
+const waiKey = (C) => C.files.map((f) => `${f.orig?.name}:${f.orig?.size}:${f.orig?.lastModified}`).join('|');
 async function cpFrames(files) {
   const out = [];
-  for (const f of files.filter((x) => x.file).slice(0, 3)) {
-    const url = URL.createObjectURL(f.file);
+  for (const f of files.filter((x) => x.src).slice(0, 3)) {
+    const url = URL.createObjectURL(f.src);
     try {
       let src, w, h;
       if (f.kind === 'video') {
@@ -2139,11 +2168,12 @@ A.cpwrite = async () => {
   C.note = ($('#cp-n')?.value ?? C.note ?? '').trim();
   if (!C.files.length) return toast('Add a photo or video first');
   const kinds = mediaKinds(C);
-  const key = C.files.map((f) => `${f.file?.name}:${f.file?.size}:${f.file?.lastModified}`).join('|');
+  const key = waiKey(C);
   C.busyBtn = 'wai';
   C.busy = kinds.total === 1 ? (kinds.vid ? 'Analysing video…' : 'Analysing image…') : 'Analysing images…';
   renderStack();
   try {
+    await cpAllDone();
     // The analysis is kept for the same media, so Regenerate does not look at the media again.
     let wai = C.wai && C.wai.key === key ? C.wai : null;
     if (!wai) {
@@ -2235,26 +2265,53 @@ A.cppub = async () => {
   // Asked once per post: a video post on a platform that takes a thumbnail, with none set. Skipping posts without one.
   if (thumbWanted(C) && !C.thumbs && !C.thumbAsked) { C.askThumb = true; renderStack(); return; }
   C.busy = 'Preparing photos…'; renderStack();
+  C.pub = { rows: C.plats.map((p) => ({ p, state: 'wait', reason: '', url: '' })) };
   pubOv(C, 'wait');
+  let platform_media = {};
   try {
     if (C.plats.includes('discord') && dcBot() && !(C.dcSel || []).length) throw new Error('Pick at least one Discord channel');
-    let platform_media = {};
     try { platform_media = await cpPlatMedia(C); } catch (e) { throw new Error('Some photos could not be prepared for a platform. Tap Publish again.'); }
-    C.busy = 'Publishing…'; renderStack();
-    const r = await fn('studio_publish', { post_id: C.post.id, drafts: C.drafts, discord_channels: C.dcSel || [], thumbs: thumbPayload(C), platform_media, topic: C.note || '' });
-    C.results = r.results || {}; C.step = 'done'; await loadAll();
-    pubOv(C, 'done');
-  } catch (e) { pubOv(C, 'err', needsBackend(e)); }
+  } catch (e) { C.busy = ''; pubOv(C, 'err', needsBackend(e)); renderStack(); return; }
+  const thumbs = thumbPayload(C), dc = C.dcSel || [];
+  C.busy = 'Publishing…'; renderStack();
+  // One request per platform, in turn. Each line turns from a spinner into a tick or a cross when its own answer comes back.
+  for (const row of C.pub.rows) {
+    const p = row.p; row.state = 'busy'; pubOv(C, 'wait');
+    try {
+      const r = await fn('studio_publish', { post_id: C.post.id, only: p, drafts: C.drafts, discord_channels: dc, thumbs: thumbs[p] ? { [p]: thumbs[p] } : {}, platform_media: platform_media[p] ? { [p]: platform_media[p] } : {}, topic: C.note || '' });
+      const res = (r.results || {})[p] || { status: 'error', error: 'No answer for this platform. Tap Publish again.' };
+      C.results = { ...(C.results || {}), [p]: res };
+      row.url = res.url || '';
+      if (res.status === 'posted') row.state = 'ok';
+      else if (res.status === 'manual') row.state = 'manual';
+      else { row.state = 'fail'; row.reason = res.error || res.reason || 'Not posted. Try again later.'; }
+    } catch (e) { row.state = 'fail'; row.reason = needsBackend(e); }
+    pubOv(C, 'wait');
+  }
+  C.step = 'done';
+  try { await loadAll(); } catch (e) { /* the list refreshes next time */ }
+  pubOv(C, 'done');
   C.busy = ''; renderStack();
 };
-// Full-screen overlay while publishing. One request covers every platform, so each line shows "Sending…" until the answer comes back.
+// Full-screen overlay while publishing. Each platform shows a spinner, then a tick or a cross with its reason. Then "Publishing complete" with OK and Back.
 function pubOv(C, mode, msg) {
   let ov = document.getElementById('pub-ov');
   if (!ov) { ov = document.createElement('div'); ov.id = 'pub-ov'; ov.className = 'pub-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); document.body.appendChild(ov); }
-  const rows = (C.plats || []).map((p) => `<div class="row sm" style="padding:6px 0;border-top:1px solid var(--bd)"><span class="grow">${esc(PL[p] || p)}</span><span class="mu xs">Sending…</span></div>`).join('');
+  const rows = (C.pub?.rows || []).map((r) => {
+    const mark = r.state === 'ok' ? '<span class="pub-ok" aria-label="Posted"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>'
+      : r.state === 'fail' ? '<span class="pub-bad" aria-label="Not posted"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>'
+      : r.state === 'busy' ? '<span class="wspin" role="img" aria-label="Publishing"></span>'
+      : r.state === 'manual' ? '<span class="mu" aria-label="Copy and post it yourself">&#9679;</span>' : '<span class="mu">&middot;</span>';
+    const sub = r.state === 'wait' ? 'Waiting'
+      : r.state === 'busy' ? 'Publishing…'
+      : r.state === 'ok' ? `Posted${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}`
+      : r.state === 'manual' ? 'Copy and post it yourself'
+      : esc(r.reason || 'Not posted. Try again later.');
+    return `<div class="pub-row"><span class="grow sm">${esc(PL[r.p] || r.p)}</span>${mark}<span class="xs ${r.state === 'fail' ? 'bad' : 'mu'}" style="max-width:62%;text-align:right">${sub}</span></div>`;
+  }).join('');
   let body;
   if (mode === 'wait') body = `<div class="b">Publishing, please wait</div><p class="mu sm">Keep this screen open until it finishes.</p>${rows}`;
-  else if (mode === 'done') body = `<div class="b">Publishing complete</div>${Object.entries(C.results || {}).map(([k, r]) => resLine(k, r, C.post)).join('') || '<p class="mu sm">Nothing was published.</p>'}<div class="row wrap"><button class="btn p" data-act="pubok">OK</button><button class="btn" data-act="pubback">Back to studio</button></div>`;
+  else if (mode === 'done') body = `<div class="b">Publishing complete</div>${rows}<div class="row wrap" style="margin-top:8px"><button class="btn p" data-act="pubok">OK</button><button class="btn" data-act="pubback">Back to studio</button></div>`;
   else body = `<div class="b">Publishing did not finish</div><p class="sm">${esc(msg || 'Try again.')}</p><div class="row wrap"><button class="btn p" data-act="pubok">OK</button></div>`;
   ov.innerHTML = `<div class="pub-box">${body}</div>`;
 }
