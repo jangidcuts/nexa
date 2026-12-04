@@ -1211,7 +1211,7 @@ function pvAsp(rat) { return rat === 'orig' ? '4 / 5' : RATIO_CSS[rat]; }
 const pvCapText = (d) => [d.caption || '', (d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' ')].filter(Boolean).join('\n\n');
 // One photo in a platform's shape. The photo is placed in a box of that shape, so the preview shows the same crop window that gets exported.
 function pvSlide(it, pl, rat) {
-  if (it.kind === 'video') return `<div class="pv-slide" style="aspect-ratio:${pvAsp(rat)}"><video src="${it.url}" muted playsinline controls preload="metadata"></video></div>`;
+  if (it.kind === 'video') return `<div class="pv-slide" style="aspect-ratio:${it.w && it.h ? `${it.w} / ${it.h}` : pvAsp(rat)}"><video src="${it.url}" muted playsinline controls preload="metadata"></video></div>`;
   if (!it.w || !it.view) return `<div class="pv-slide pv-wait" style="aspect-ratio:${pvAsp(rat)}"><img src="${it.view || it.url}" alt=""><span class="pv-busy">Getting ready…</span></div>`;
   if (rat === 'orig') return `<div class="pv-slide" style="aspect-ratio:${it.w} / ${it.h}"><img class="pv-own" src="${it.view}" alt=""></div>`;
   const c = { z: it.crop?.[pl]?.z ?? 1, cx: it.crop?.[pl]?.cx ?? null, cy: it.crop?.[pl]?.cy ?? null };
@@ -1259,13 +1259,13 @@ function pvMock(C, pl, rat, d) {
 function cpPreview(C) {
   const kinds = mediaKinds(C), pl = pvPl(C), rat = pRatio(C, pl), why = capWhy(pl, kinds), d = C.drafts[pl] || {};
   const chips = STUDIO_PL.map((p) => { const w = capWhy(p, kinds) || (p !== 'whatsapp' && !isConn(p) ? 'not connected' : ''); return `<button class="chip ${p === pl ? 'sel' : ''} ${w ? 'fade' : ''}" data-act="cpprev" data-p="${p}">${PL[p]}${w ? ` · ${esc(w)}` : ''}</button>`; }).join('') + [['linkedin', 'LinkedIn'], ['bluesky', 'Bluesky'], ['mastodon', 'Mastodon']].map(([, n]) => `<button class="chip fade" disabled>${n} · not posted by NEXA</button>`).join('');
-  const shapes = PLAT_RATIOS[pl] || [];
+  const shapes = kinds.img === 0 && kinds.vid > 0 ? [] : (PLAT_RATIOS[pl] || []);
   const shape = shapes.length > 1 ? `<div class="pv-shape"><span class="xs mu">Shape for ${esc(PL[pl])}</span><div class="chips">${shapes.map((k) => `<button class="chip ${k === rat ? 'sel' : ''}" data-act="cppr" data-p="${pl}" data-r="${k}">${k === 'orig' ? 'Original' : k}</button>`).join('')}</div></div>` : '';
   const rg = (f) => `<button class="btn sm" data-act="cpregen" data-p="${pl}" data-f="${f}" ${C.regen ? 'disabled' : ''}>${C.regen === `${pl}:${f}` ? 'Writing…' : 'Regenerate'}</button>`;
   const body = pl === 'youtube'
     ? `<div class="fld"><div class="row"><label class="grow">Title</label>${rg('title')}</div><input data-dk="youtube:title" maxlength="100" value="${esc(d.title || '')}"></div><div class="fld"><div class="row"><label class="grow">Description</label>${rg('caption')}</div><textarea data-dk="youtube:caption" style="min-height:110px">${esc(d.caption || '')}</textarea></div><p class="mu xs" data-cnt="youtube">${capCount('youtube', d, kinds.total > 0)}</p>`
     : `<div class="fld"><div class="row"><label class="grow">Caption</label>${rg('caption')}</div><textarea data-dk="${pl}:caption" style="min-height:90px">${esc(d.caption || '')}</textarea></div><p class="mu xs" data-cnt="${pl}">${capCount(pl, d, kinds.total > 0)}</p>`;
-  const tip = (pl === 'instagram' ? 'All photos in one Instagram post share one shape. ' : '') + (RATIO_TIP[rat] || '');
+  const tip = kinds.img === 0 && kinds.vid > 0 ? 'Video goes up in its own shape, not cropped.' : (pl === 'instagram' ? 'All photos in one Instagram post share one shape. ' : '') + (RATIO_TIP[rat] || '');
   return `<div class="chips pv-pick">${chips}</div><div class="pv-frame ${why ? 'pv-off' : ''}"><div class="pv-head"><span class="b sm">${esc(PL[pl])}</span><span class="mu xs">${why ? esc(why) : 'Preview'}</span></div>${shape}<p class="xs mu">${esc(tip)}</p><div class="pv pv-${pl}">${pvMock(C, pl, rat, d)}</div><div class="pv-body">${body}</div></div>`;
 }
 function createPage() {
@@ -1277,7 +1277,7 @@ function createPage() {
     const rg = (p, f) => `<button class="btn sm" data-act="cpregen" data-p="${p}" data-f="${f}" ${C.regen ? 'disabled' : ''}>${C.regen === `${p}:${f}` ? 'Writing…' : 'Regenerate'}</button>`;
     const box = (p) => { const d = C.drafts[p] || {}; return `<div class="card col"><div class="row"><span class="grow b">${PL[p]}</span>${p === 'whatsapp' ? `<button class="btn sm" data-act="cpycapd" data-p="${p}">${ic('copy', 14)} Copy</button>` : ''}</div>
       ${p === 'youtube' ? `<div class="fld"><div class="row"><label class="grow">Title</label>${rg(p, 'title')}</div><input data-dk="${p}:title" value="${esc(d.title || '')}" maxlength="100"></div>` : ''}<div class="fld"><div class="row"><label class="grow">${p === 'youtube' ? 'Description' : 'Caption'}</label>${rg(p, 'caption')}</div><textarea data-dk="${p}:caption" style="min-height:120px">${esc(d.caption || '')}</textarea></div><p class="mu xs" data-cnt="${p}">${capCount(p, d, mediaKinds(C).total > 0)}</p>
-      <div class="fld"><label>Hashtags</label><input data-dk="${p}:hashtags" value="${esc((d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' '))}" autocapitalize="none"></div></div>`; };
+      ${['youtube', 'telegram', 'discord', 'whatsapp'].includes(p) ? '' : `<div class="fld"><label>Hashtags</label><input data-dk="${p}:hashtags" value="${esc((d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' '))}" autocapitalize="none"></div>`}</div>`; };
     const n = C.plats.filter((p) => p !== 'whatsapp').length;
     return ['Check and publish', `<div class="col"><p class="mu xs">${esc(C.noteAi || 'Captions and hashtags are written from NEXA\'s own knowledge. No live trend data is used.')}</p>${C.plats.map(box).join('')}${C.askThumb ? thumbAsk(C) : ''}${dcPick(C)}
     <div class="card col"><div class="b sm">Teach Studio (saved for every next post)</div><div class="row"><input id="cp-l" placeholder="e.g. Always add my Instagram handle at the end"><button class="ib" data-act="cplesson" aria-label="Save">${ic('plus', 20)}</button></div>${S.lessons.filter((l) => l.tag === 'studio').map((l) => `<div class="row"><span class="grow sm">${esc(l.text)}</span><button class="ib" data-act="dell" data-id="${l.id}" aria-label="Forget">${ic('x', 16)}</button></div>`).join('')}</div>
