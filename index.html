@@ -375,6 +375,55 @@ button.busy>:not(.bsp){visibility:hidden}
 .cprow:last-child{border-bottom:0}
 .cpgrip{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;padding:6px 10px;border:1px dashed var(--bd);border-radius:8px;font-size:12px;color:var(--mu,#888)}
 .cpgrip:active{cursor:grabbing}
+/* Studio create post: uploads, shape, preview (mobile first) */
+.cp-col{gap:12px}
+.cp-tile .cp-busy{position:absolute;left:0;right:0;bottom:0;padding:4px 5px;font-size:10.5px;line-height:1.25;color:#fff;background:rgba(0,0,0,.6);z-index:1;display:flex;align-items:center;gap:4px}
+.cp-tile .cp-busy.err{background:rgba(170,30,30,.88);justify-content:center}
+.cp-tile .cp-retry{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;background:#fff;color:#000;border:0}
+.cp-tile .cp-adj{position:absolute;left:5px;bottom:26px;z-index:1;font-size:11px;padding:2px 8px;border-radius:8px;border:0;background:rgba(0,0,0,.65);color:#fff}
+.cp-tile.proc img,.cp-tile.wait img,.cp-tile.busy img{opacity:.55}
+.cp-spin{width:10px;height:10px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;display:inline-block;animation:nxspin .8s linear infinite;flex:0 0 auto}
+.chip.fade{opacity:.5}
+.pv-frame{border:1px solid var(--bd);border-radius:14px;overflow:hidden;background:var(--card)}
+.pv-frame.pv-off .pv{opacity:.42;filter:grayscale(.6)}
+.pv-frame>p.xs{margin:0;padding:6px 12px 0}
+.pv-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--bd)}
+.pv-shape{display:flex;flex-direction:column;gap:6px;padding:10px 12px 0}
+.pv{position:relative;background:#fff;color:#111;padding-bottom:8px}
+.pv-x{background:#000;color:#e7e9ea}
+.pv-threads{background:#101010;color:#f5f5f5}
+.pv-discord{background:#313338;color:#dbdee1}
+.pv-telegram,.pv-whatsapp{background:#dfe9f1}
+.pv-mh{display:flex;align-items:center;gap:10px;padding:12px 12px 8px}
+.pv-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;flex:0 0 auto}
+.pv-line{padding:8px 12px 2px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.pv-cx:empty::before{content:'Your caption shows here';opacity:.5}
+.pv-act{display:flex;align-items:center;gap:18px;padding:10px 12px 4px}
+.pv-fbact{display:flex;align-items:center;justify-content:space-around;gap:6px;padding:10px 8px 4px;font-size:13px;font-weight:600;color:#65676b;border-top:1px solid #e4e6eb;margin-top:8px}
+.pv-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.pv-track::-webkit-scrollbar{display:none}
+.pv-slide{position:relative;flex:0 0 100%;scroll-snap-align:start;overflow:hidden;background:#fff;display:grid;place-items:center}
+.pv-slide img,.pv-slide video{width:100%;height:100%;object-fit:contain;display:block}
+.pv-slide img.pv-own{height:auto}
+.pv-slide.pv-fit img{position:absolute;max-width:none;max-height:none;object-fit:fill}
+.pv-slide.empty{background:var(--card2);color:var(--mu,#888);text-align:center;padding:12px}
+.pv-slide.pv-wait img{opacity:.5}
+.pv-busy{position:absolute;left:8px;bottom:8px;font-size:11px;color:#fff;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:8px}
+.pv-dots{display:flex;justify-content:center;gap:6px;padding:8px 0 0}
+.pv-dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.3}
+.pv-dot.on{opacity:.9}
+.pv-bar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 8px 0}
+.pv-count{font-size:12px;opacity:.7;min-width:56px;text-align:center}
+.pv-bubble{margin:10px;border-radius:12px;background:#fff;color:#111;overflow:hidden;padding-bottom:4px}
+.pv-time{text-align:right;padding:0 10px 6px;opacity:.6}
+.pv-yt-title{font-size:18px;font-weight:700;line-height:1.3;padding:12px 12px 2px}
+.pv-yt-title:empty::before{content:'Title shows here';opacity:.5}
+.pv-desc{padding:6px 12px 0;white-space:pre-wrap;word-break:break-word}
+.pv-pick{padding:10px 12px 0}
+.pv-body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.yt-thumb{display:flex;flex-direction:column;gap:4px}
+.yt-thumb img,.yt-th{width:100%;aspect-ratio:16/9;border-radius:10px;object-fit:cover;background:var(--card2);display:grid;place-items:center;font-size:12px;color:var(--mu,#888)}
+.cp-tiles .th{width:auto;height:auto;flex:none}
 </style>
 </head>
 <body>
@@ -1126,32 +1175,113 @@ function thumbAsk(C) {
   const names = C.plats.filter((p) => THUMB_PL.includes(p)).map((p) => PL[p]).join(' and ');
   return `<div class="card col" role="alert"><div class="b">Add a thumbnail for ${esc(names)}?</div><p class="mu xs">A picture of your choice shows as the video's thumbnail. Without one, the platform picks a frame. You can also post without it.</p><div class="row"><button class="btn p grow" data-act="cpthumbask" ${C.thumbBusy ? 'disabled' : ''}>Add</button><button class="btn grow" data-act="cpthumbskip" ${C.busy ? 'disabled' : ''}>Skip, post without</button></div><input type="file" id="cp-th" accept="image/*" class="sr-only" data-act="cpthumbfile"></div>`;
 }
+function cpStatusText(it) { return it.status === 'proc' ? 'Getting ready…' : it.status === 'wait' || it.status === 'busy' ? 'Uploading…' : ''; }
+// Tiles of the picked files. Numbers only: no file is labelled as the cover. Each tile can be removed, adjusted (photos) or retried.
+function cpTiles(C) {
+  return C.files.map((it, i) => {
+    const st = it.status, spin = st === 'proc' || st === 'wait' || st === 'busy';
+    const media = it.kind === 'video' ? `<video src="${it.url}" muted playsinline preload="metadata"></video><span class="vt">Video</span>` : `<img src="${it.view || it.url}" alt="">`;
+    return `<div class="th cp-tile ${st}">${media}${spin ? `<span class="cp-busy" aria-live="polite"><i class="cp-spin"></i>${cpStatusText(it)}</span>` : ''}${st === 'err' ? `<span class="cp-busy err">${esc(it.err || 'Not uploaded')}</span><button class="btn sm cp-retry" data-act="cpretry" data-i="${i}">Retry</button>` : ''}<span class="thn">${i + 1}</span>${it.kind === 'image' && it.src ? `<button class="cp-adj" data-act="cpadjust" data-i="${i}">Adjust</button>` : ''}<button class="rm" data-act="cprm" data-i="${i}" aria-label="Remove">${ic('x', 14)}</button></div>`;
+  }).join('');
+}
+// Order of the photos and videos. Posts go out in this order.
+function cpOrderCard(C) {
+  return `<div class="card col"><div class="b">Order</div><p class="mu xs">Posts go out in this order. Drag the handle, or use Up and Down.</p>${C.files.map((f, i) => `<div class="cprow" data-i="${i}"><span class="cpgrip" data-i="${i}">Drag</span><span class="b sm">${i + 1}</span><span class="grow sm">${f.kind === 'video' ? 'Video' : 'Photo'}</span><button class="btn sm" data-act="cpmove" data-i="${i}" data-to="${i - 1}" ${i === 0 ? 'disabled' : ''}>Up</button><button class="btn sm" data-act="cpmove" data-i="${i}" data-to="${i + 1}" ${i === C.files.length - 1 ? 'disabled' : ''}>Down</button></div>`).join('')}</div>`;
+}
+// Each platform takes its own shapes (the first photo does not decide). "orig" = original shape, nothing cropped.
+function pRatio(C, p) { const l = PLAT_RATIOS[p] || []; return l.includes(C.pr?.[p]) ? C.pr[p] : (PLAT_DEF[p] || 'orig'); }
+const PV_COL = { instagram: '#c13584', facebook: '#1877f2', threads: '#333333', x: '#111111', youtube: '#ff0000', telegram: '#229ed9', discord: '#5865f2', whatsapp: '#25d366' };
+const PV_ICO = {
+  heart: '<path d="M12 21s-7-4.4-9.3-9A5.2 5.2 0 0 1 12 6.5 5.2 5.2 0 0 1 21.3 12C19 16.6 12 21 12 21z"/>',
+  comment: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  send: '<path d="M22 3 11 14M22 3l-7 19-4-8-8-4z"/>',
+  save: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+  repost: '<path d="M4 9h13l-3-3M20 15H7l3 3"/>',
+  share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+};
+function pvIco(k, s = 22) { return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PV_ICO[k]}</svg>`; }
+function pvPl(C) { return STUDIO_PL.includes(C.prevPl) ? C.prevPl : (C.plats[0] || 'instagram'); }
+function pvAsp(rat) { return rat === 'orig' ? '4 / 5' : RATIO_CSS[rat]; }
+const pvCapText = (d) => [d.caption || '', (d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' ')].filter(Boolean).join('\n\n');
+// One photo in a platform's shape. The photo is placed in a box of that shape, so the preview shows the same crop window that gets exported.
+function pvSlide(it, pl, rat) {
+  if (it.kind === 'video') return `<div class="pv-slide" style="aspect-ratio:${pvAsp(rat)}"><video src="${it.url}" muted playsinline controls preload="metadata"></video></div>`;
+  if (!it.w || !it.view) return `<div class="pv-slide pv-wait" style="aspect-ratio:${pvAsp(rat)}"><img src="${it.view || it.url}" alt=""><span class="pv-busy">Getting ready…</span></div>`;
+  if (rat === 'orig') return `<div class="pv-slide" style="aspect-ratio:${it.w} / ${it.h}"><img class="pv-own" src="${it.view}" alt=""></div>`;
+  const c = { z: it.crop?.[pl]?.z ?? 1, cx: it.crop?.[pl]?.cx ?? null, cy: it.crop?.[pl]?.cy ?? null };
+  const R = cpRect(it.w, it.h, RATIOS[rat], c);
+  return `<div class="pv-slide pv-fit" style="aspect-ratio:${RATIO_CSS[rat]}"><img alt="" src="${it.view}" style="width:${(100 * it.w / R.w).toFixed(3)}%;height:${(100 * it.h / R.h).toFixed(3)}%;left:${(-100 * R.x / R.w).toFixed(3)}%;top:${(-100 * R.y / R.h).toFixed(3)}%"></div>`;
+}
+function pvSlides(C, pl, rat) {
+  if (!C.files.length) return `<div class="pv-slide empty" style="aspect-ratio:${pvAsp(rat)}"><span class="sm">Add photos or a video to see the preview</span></div>`;
+  return C.files.map((it) => pvSlide(it, pl, rat)).join('');
+}
+// Swipe dots, the count, Previous and Next, Move left and right, and Move and zoom (photos in a platform with a shape).
+function pvBar(C, pl, rat) {
+  const n = C.files.length; if (!n) return '';
+  const dots = n > 1 ? `<div class="pv-dots">${C.files.map((_, i) => `<i class="pv-dot ${i === 0 ? 'on' : ''}"></i>`).join('')}</div>` : '';
+  const nav = n > 1 ? `<div class="pv-bar"><button class="btn sm" data-act="cpgo" data-dir="-1" aria-label="Previous">‹</button><span class="pv-count">1 of ${n}</span><button class="btn sm" data-act="cpgo" data-dir="1" aria-label="Next">›</button></div>` : '';
+  const hasPhoto = C.files.some((f) => f.kind === 'image');
+  const tools = (n > 1 || hasPhoto) ? `<div class="pv-bar">${n > 1 ? '<button class="btn sm" data-act="cpview" data-dir="-1">Move left</button><button class="btn sm" data-act="cpview" data-dir="1">Move right</button>' : ''}${hasPhoto ? `<button class="btn sm" data-act="cpadjust" data-p="${pl}" ${rat === 'orig' ? 'disabled' : ''}>Move and zoom</button>` : ''}</div>` : '';
+  return `${dots}${nav}${tools}`;
+}
+// The platform's own look: header, media in its shape, action icons and the caption as it shows there.
+function pvMock(C, pl, rat, d) {
+  const i = connOf(pl), user = esc(String(i?.account_label || PL[pl] || '').replace(/\s*\(bot\)$/, ''));
+  const av = `<span class="pv-av" style="background:${PV_COL[pl] || '#777'}">${esc((PL[pl] || '?').charAt(0))}</span>`;
+  const head = (sub) => `<div class="pv-mh">${av}<div class="grow"><div class="b sm">${user}</div>${sub ? `<div class="xs" style="opacity:.6">${sub}</div>` : ''}</div><span style="opacity:.6">···</span></div>`;
+  const media = `<div class="pv-track">${pvSlides(C, pl, rat)}</div>${pvBar(C, pl, rat)}`;
+  const cap = `<span class="pv-cx" data-mk="${pl}:caption">${esc(pvCapText(d))}</span>`;
+  const act = (...ks) => `<div class="pv-act">${ks.map((k) => pvIco(k)).join('')}</div>`;
+  if (pl === 'youtube') return `${media}<div class="pv-yt-title" data-mk="youtube:title">${esc(d.title || '')}</div><div class="xs" style="padding:2px 12px 0;opacity:.65">${user} · Just now</div><div class="pv-desc sm">${cap}</div><div class="yt-thumb" style="padding:10px 12px 12px"><span class="xs mu">Thumbnail</span>${C.thumbs?.wide ? `<img src="${C.thumbs.wide.url}" alt="Thumbnail">` : '<div class="yt-th">No thumbnail yet</div>'}</div>`;
+  if (pl === 'facebook') return `${head('Just now · Public')}<div class="pv-line">${cap}</div>${media}<div class="pv-fbact">${pvIco('heart', 18)}<span>Like</span>${pvIco('comment', 18)}<span>Comment</span>${pvIco('share', 18)}<span>Share</span></div>`;
+  if (pl === 'threads') return `${head('Just now')}<div class="pv-line">${cap}</div>${media}${act('heart', 'comment', 'repost', 'send')}`;
+  if (pl === 'x') return `${head('Just now')}<div class="pv-line">${cap}</div>${media}${act('comment', 'repost', 'heart', 'share')}`;
+  if (pl === 'telegram' || pl === 'whatsapp') return `<div class="pv-bubble">${media}<div class="pv-line">${cap}</div><div class="pv-time xs">12:00</div></div>`;
+  if (pl === 'discord') return `${head('Today at 12:00')}<div class="pv-line">${cap}</div>${media}`;
+  return `${head('')}${media}<div class="pv-act">${pvIco('heart')}${pvIco('comment')}${pvIco('send')}<span class="grow"></span>${pvIco('save')}</div><div class="pv-line"><b>${user}</b> ${cap}</div>`;
+}
+// Preview: one platform at a time, full width, shown the way the platform shows it. Its shape picker, its caption box with Regenerate, and its own media controls. Unsupported platforms are faded, with the reason.
+function cpPreview(C) {
+  const kinds = mediaKinds(C), pl = pvPl(C), rat = pRatio(C, pl), why = capWhy(pl, kinds), d = C.drafts[pl] || {};
+  const chips = STUDIO_PL.map((p) => { const w = capWhy(p, kinds); return `<button class="chip ${p === pl ? 'sel' : ''} ${w ? 'fade' : ''}" data-act="cpprev" data-p="${p}">${PL[p]}${w ? ` · ${esc(w)}` : ''}</button>`; }).join('') + [['linkedin', 'LinkedIn'], ['bluesky', 'Bluesky'], ['mastodon', 'Mastodon']].map(([, n]) => `<button class="chip fade" disabled>${n} · not posted by NEXA</button>`).join('');
+  const shapes = PLAT_RATIOS[pl] || [];
+  const shape = shapes.length > 1 ? `<div class="pv-shape"><span class="xs mu">Shape for ${esc(PL[pl])}</span><div class="chips">${shapes.map((k) => `<button class="chip ${k === rat ? 'sel' : ''}" data-act="cppr" data-p="${pl}" data-r="${k}">${k === 'orig' ? 'Original' : k}</button>`).join('')}</div></div>` : '';
+  const rg = (f) => `<button class="btn sm" data-act="cpregen" data-p="${pl}" data-f="${f}" ${C.regen ? 'disabled' : ''}>${C.regen === `${pl}:${f}` ? 'Writing…' : 'Regenerate'}</button>`;
+  const body = pl === 'youtube'
+    ? `<div class="fld"><div class="row"><label class="grow">Title</label>${rg('title')}</div><input data-dk="youtube:title" maxlength="100" value="${esc(d.title || '')}"></div><div class="fld"><div class="row"><label class="grow">Description</label>${rg('caption')}</div><textarea data-dk="youtube:caption" style="min-height:110px">${esc(d.caption || '')}</textarea></div><p class="mu xs" data-cnt="youtube">${capCount('youtube', d, kinds.total > 0)}</p>`
+    : `<div class="fld"><div class="row"><label class="grow">Caption</label>${rg('caption')}</div><textarea data-dk="${pl}:caption" style="min-height:90px">${esc(d.caption || '')}</textarea></div><p class="mu xs" data-cnt="${pl}">${capCount(pl, d, kinds.total > 0)}</p>`;
+  const tip = (pl === 'instagram' ? 'All photos in one Instagram post share one shape. ' : '') + (RATIO_TIP[rat] || '');
+  return `<div class="chips pv-pick">${chips}</div><div class="pv-frame ${why ? 'pv-off' : ''}"><div class="pv-head"><span class="b sm">${esc(PL[pl])}</span><span class="mu xs">${why ? esc(why) : 'Preview'}</span></div>${shape}<p class="xs mu">${esc(tip)}</p><div class="pv pv-${pl}">${pvMock(C, pl, rat, d)}</div><div class="pv-body">${body}</div></div>`;
+}
 function createPage() {
   const C = S.cp, busy = C.busy;
   if (C.step === 'done') {
     return ['Create Post', `<div class="col"><div class="card"><div class="b" style="margin-bottom:6px">Result</div>${Object.entries(C.results || {}).map(([k, r]) => resLine(k, r, C.post)).join('') || '<p class="mu sm">Nothing was published.</p>'}</div><button class="btn p w" data-act="cpnew">${ic('plus', 16)} New post</button><button class="btn w" data-act="pop">Back to Studio</button></div>`];
   }
   if (C.step === 'edit') {
+    const rg = (p, f) => `<button class="btn sm" data-act="cpregen" data-p="${p}" data-f="${f}" ${C.regen ? 'disabled' : ''}>${C.regen === `${p}:${f}` ? 'Writing…' : 'Regenerate'}</button>`;
     const box = (p) => { const d = C.drafts[p] || {}; return `<div class="card col"><div class="row"><span class="grow b">${PL[p]}</span>${p === 'whatsapp' ? `<button class="btn sm" data-act="cpycapd" data-p="${p}">${ic('copy', 14)} Copy</button>` : ''}</div>
-      ${p === 'youtube' ? `<div class="fld"><label>Title</label><input data-dk="${p}:title" value="${esc(d.title || '')}" maxlength="100"></div>` : ''}<div class="fld"><label>${p === 'youtube' ? 'Description' : 'Caption'}</label><textarea data-dk="${p}:caption" style="min-height:120px">${esc(d.caption || '')}</textarea></div><p class="mu xs" data-cnt="${p}">${capCount(p, d, mediaKinds(C).total > 0)}</p>
+      ${p === 'youtube' ? `<div class="fld"><div class="row"><label class="grow">Title</label>${rg(p, 'title')}</div><input data-dk="${p}:title" value="${esc(d.title || '')}" maxlength="100"></div>` : ''}<div class="fld"><div class="row"><label class="grow">${p === 'youtube' ? 'Description' : 'Caption'}</label>${rg(p, 'caption')}</div><textarea data-dk="${p}:caption" style="min-height:120px">${esc(d.caption || '')}</textarea></div><p class="mu xs" data-cnt="${p}">${capCount(p, d, mediaKinds(C).total > 0)}</p>
       <div class="fld"><label>Hashtags</label><input data-dk="${p}:hashtags" value="${esc((d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' '))}" autocapitalize="none"></div></div>`; };
     const n = C.plats.filter((p) => p !== 'whatsapp').length;
     return ['Check and publish', `<div class="col"><p class="mu xs">${esc(C.noteAi || 'Captions and hashtags are written from NEXA\'s own knowledge. No live trend data is used.')}</p>${C.plats.map(box).join('')}${C.askThumb ? thumbAsk(C) : ''}${dcPick(C)}
     <div class="card col"><div class="b sm">Teach Studio (saved for every next post)</div><div class="row"><input id="cp-l" placeholder="e.g. Always add my Instagram handle at the end"><button class="ib" data-act="cplesson" aria-label="Save">${ic('plus', 20)}</button></div>${S.lessons.filter((l) => l.tag === 'studio').map((l) => `<div class="row"><span class="grow sm">${esc(l.text)}</span><button class="ib" data-act="dell" data-id="${l.id}" aria-label="Forget">${ic('x', 16)}</button></div>`).join('')}</div>
     <div class="row"><button class="btn grow" data-act="cpredraft" ${busy ? 'disabled' : ''}>Rewrite</button><button class="btn p grow" data-act="cppub" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : n ? `Publish to ${n} platform${n > 1 ? 's' : ''}` : 'Save'}</button></div></div>`];
   }
-  const th = C.files.map((f, i) => `<div class="th">${f.type.startsWith('image/') ? `<img src="${f.url}" alt="">` : `<video src="${f.url}" muted playsinline preload="metadata"></video><span class="vt">Video</span>`}<span class="thn">${i === 0 ? '1 · Cover' : i + 1}</span><button class="rm" data-act="cprm" data-i="${i}" aria-label="Remove">${ic('x', 14)}</button></div>`).join('');
-  const kinds = mediaKinds(C);
+  const kinds = mediaKinds(C), n = C.files.length;
+  const failed = C.files.filter((f) => f.status === 'err').length, left = C.files.filter((f) => f.status !== 'ok' && f.status !== 'err').length;
+  const note = failed ? `${failed} ${failed > 1 ? 'files' : 'file'} did not upload. Tap Retry under ${failed > 1 ? 'them' : 'it'}.` : left ? `Getting ready and uploading. ${left} of ${n} left.` : n ? `${n} ${n > 1 ? 'files' : 'file'} ready.` : '';
   // A platform that cannot take this media is disabled with the reason. Connected ones are picked for you (Auto-picked) and can be changed.
   const chip = (p) => {
     const why = capWhy(p, kinds), conn = p === 'whatsapp' || isConn(p), sel = C.plats.includes(p), off = !conn || !!why;
-    const note = why ? ` · ${why}` : !conn ? ' · not connected' : '';
+    const nt = why ? ` · ${why}` : !conn ? ' · not connected' : '';
     const auto = sel && (C.auto || []).includes(p) ? ' · Auto-picked' : '';
-    return `<button class="chip big ${off ? '' : 'gon'} ${sel ? 'sel' : ''}" data-act="cpplat" data-p="${p}" ${off ? 'disabled' : ''}>${PL[p]}${note}${auto}</button>`;
+    return `<button class="chip big ${off ? '' : 'gon'} ${sel ? 'sel' : ''}" data-act="cpplat" data-p="${p}" ${off ? 'disabled' : ''}>${PL[p]}${nt}${auto}</button>`;
   };
-  // Order of the photos and videos. The first one is the cover (first slide). Posts keep this order.
-  const order = C.files.length > 1 ? `<div class="card col"><div class="b">Order</div><p class="mu xs">The first item is the cover. Drag the handle, or use Up and Down. Posts keep this order.</p>${C.files.map((f, i) => `<div class="cprow" data-i="${i}"><span class="cpgrip" data-i="${i}">Drag</span><span class="b sm">${i + 1}</span><span class="grow sm">${i === 0 ? 'Cover' : f.type.startsWith('video/') ? 'Video' : 'Photo'}</span><button class="btn sm" data-act="cpmove" data-i="${i}" data-to="${i - 1}" ${i === 0 ? 'disabled' : ''}>Up</button><button class="btn sm" data-act="cpmove" data-i="${i}" data-to="${i + 1}" ${i === C.files.length - 1 ? 'disabled' : ''}>Down</button></div>`).join('')}</div>` : '';
-  return ['Create Post', `<div class="col"><div class="card col"><div class="b">Photos or video</div>${th ? `<div class="thumbs">${th}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}<input type="file" id="cp-f" accept="image/*,video/*" multiple class="sr-only" data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>${order}
+  return ['Create Post', `<div class="col cp-col"><div class="card col"><div class="b">Photos or video</div>${n ? `<div class="thumbs cp-tiles">${cpTiles(C)}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}${note ? `<p class="mu xs" role="status">${esc(note)}</p>` : ''}<input type="file" id="cp-f" accept="image/*,video/*" multiple class="sr-only" data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
+  ${n > 1 ? cpOrderCard(C) : ''}
+  <div class="card col"><div class="b">Preview</div>${cpPreview(C)}</div>
   <div class="card col"><div class="b">What is this post about?</div><textarea id="cp-n" data-act="cpnote" placeholder="e.g. Before/after colour grade for a wedding film. Mention that bookings are open.">${esc(C.note)}</textarea></div>
   <div class="card col"><div class="b">Post on</div><div class="chips">${STUDIO_PL.map(chip).join('')}</div><p class="mu xs">Connected platforms that can take these photos or videos are picked for you. A platform that cannot is shown with the reason. You can change the picks.</p></div>
   ${thumbWanted(C) ? thumbCard(C) : ''}
@@ -1193,7 +1323,17 @@ function pageHtml(pg) {
   return ['', '<p class="mu">Not available.</p>'];
 }
 /* re-rendering the same page keeps its scroll and skips the slide animation */
-function renderStack() {
+// Keeps the text box the member is typing in focused (with the cursor) when the page is redrawn.
+function keepFocus(fn) {
+  const a = document.activeElement, id = a && a.id, isBox = !!a && a.matches?.('textarea, input[type=text], input:not([type])');
+  const s0 = isBox ? a.selectionStart : null, e0 = isBox ? a.selectionEnd : null;
+  fn();
+  if (!id || !isBox) return;
+  const n = document.getElementById(id);
+  if (n && n !== a) { n.focus({ preventScroll: true }); try { if (s0 !== null) n.setSelectionRange(s0, e0); } catch (e) {} }
+}
+function renderStack() { keepFocus(renderStackNow); }
+function renderStackNow() {
   const pg = S.stack[S.stack.length - 1], el = $('#stack');
   fabShow();
   if (!pg) { el.innerHTML = ''; return; }
@@ -1598,7 +1738,206 @@ async function pollChat() {
 
 /* ---------- studio: create post ---------- */
 const MAX_FILES = 10, MAX_BYTES = 50 * 1024 * 1024;
-function cpReset() { S.cp = { files: [], note: '', plats: [], auto: [], off: [], post: null, drafts: {}, results: {}, step: 'pick', busy: '', thumbs: null, thumbBusy: '', askThumb: false, thumbAsked: false }; autoPick(S.cp); }
+function cpReset() { S.cp = { files: [], note: '', plats: [], auto: [], off: [], post: null, drafts: {}, results: {}, step: 'pick', busy: '', thumbs: null, thumbBusy: '', askThumb: false, thumbAsked: false, pr: {}, rend: {}, prevPl: '', regen: '' }; autoPick(S.cp); }
+/* Photos are prepared one at a time (a short queue), then exported and uploaded three at a time. A picture shows at once from the original file. */
+// Shapes each platform takes. The platform decides the shape; the first photo does not. "orig" = the original shape, nothing cropped.
+const PLAT_RATIOS = { instagram: ['4:5', '1:1', '1.91:1'], facebook: ['orig', '4:5', '1:1', '16:9'], threads: ['1:1', '4:5', '9:16'], x: ['16:9', '1:1', 'orig'], youtube: ['16:9'], telegram: ['orig'], discord: ['orig'], whatsapp: ['orig'] };
+const PLAT_DEF = { instagram: '4:5', facebook: 'orig', threads: '1:1', x: '16:9', youtube: '16:9', telegram: 'orig', discord: 'orig', whatsapp: 'orig' };
+const RATIOS = { '1:1': 1, '4:5': 0.8, '1.91:1': 1.91, '16:9': 16 / 9, '9:16': 0.5625 };
+const RATIO_CSS = { '1:1': '1 / 1', '4:5': '4 / 5', '1.91:1': '1.91 / 1', '16:9': '16 / 9', '9:16': '9 / 16' };
+const RATIO_TIP = { orig: 'Original shape. Nothing is cropped.', '1:1': 'Square.', '4:5': 'Tall. Takes the most room in a feed.', '1.91:1': 'Wide. Feed and link posts.', '16:9': 'Wide. Video and link shape.', '9:16': 'Full height. Tall vertical shape.', };
+const CP_CONC = 3, CP_TRIES = 3, CP_OUT = 1080;
+let CP_PROC = Promise.resolve(), CP_RUN = 0; const CP_WAIT = [];
+const cpSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// The crop window in photo pixels. Zoom 1 is the largest window that fills the shape; zoom below 1 shows more than the photo (the rest is white).
+function cpRect(W, H, rat, c) {
+  c.z = Math.min(4, Math.max(0.5, c.z || 1));
+  let w0 = W, h0 = W / rat; if (h0 > H) { h0 = H; w0 = H * rat; }
+  const w = w0 / c.z, h = h0 / c.z;
+  c.cx = w >= W ? W / 2 : Math.min(Math.max(c.cx ?? W / 2, w / 2), W - w / 2);
+  c.cy = h >= H ? H / 2 : Math.min(Math.max(c.cy ?? H / 2, h / 2), H - h / 2);
+  return { x: c.cx - w / 2, y: c.cy - h / 2, w, h };
+}
+// The exported picture: one size per shape (1080 wide), JPEG, white where the crop goes past the photo.
+function cpExport(src, r, crop) {
+  const c = { z: crop?.z ?? 1, cx: crop?.cx ?? null, cy: crop?.cy ?? null };
+  const R = cpRect(src.width, src.height, RATIOS[r], c);
+  const ow = CP_OUT, oh = Math.round(CP_OUT / RATIOS[r]);
+  const cv = document.createElement('canvas'); cv.width = ow; cv.height = oh; const x = cv.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, ow, oh); x.imageSmoothingQuality = 'high';
+  x.drawImage(src, R.x, R.y, R.w, R.h, 0, 0, ow, oh);
+  return canvasBlob(cv, 'image/jpeg', 0.9);
+}
+// Uploads the original photo or video. Per-platform shapes are rendered at publish, so nothing is cropped here.
+async function cpRun(it) {
+  for (let t = 0; t < CP_TRIES; t++) {
+    if (!S.cp.files.includes(it)) return;
+    try {
+      const file = it.kind === 'video' ? it.src : new File([it.src], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
+      const media = await uploadFile({ file, type: file.type });
+      if (!S.cp.files.includes(it)) return;
+      it.media = media; it.status = 'ok'; it.err = ''; return;
+    } catch (e) { await cpSleep(600 * (t + 1)); }
+  }
+  if (S.cp.files.includes(it)) { it.status = 'err'; it.err = 'Could not upload. Tap Retry.'; }
+}
+function cpPump() {
+  let started = false;
+  while (CP_RUN < CP_CONC && CP_WAIT.length) {
+    const it = CP_WAIT.shift(); CP_RUN++; it.status = 'busy'; started = true;
+    cpRun(it).finally(() => { CP_RUN--; cpPump(); renderStack(); });
+  }
+  if (started) renderStack();
+}
+function cpQueue(it) { if (!it.src || it.status === 'busy' || CP_WAIT.includes(it)) return; it.status = 'wait'; it.err = ''; CP_WAIT.push(it); cpPump(); }
+// Prepares a photo (orientation applied, 2048 px) in order, then queues its upload. Videos go straight to the queue.
+function cpProcess(it, f) {
+  it.orig = f;
+  CP_PROC = CP_PROC.then(async () => {
+    if (!S.cp.files.includes(it)) return;
+    try {
+      if (it.kind === 'image') {
+        const c = await orientedPhoto(f);
+        it.w = c.width; it.h = c.height;
+        it.src = await canvasBlob(c, 'image/jpeg', 0.9);
+        it.view = URL.createObjectURL(it.src);
+      } else it.src = f;
+      it.status = 'wait'; it.err = ''; CP_WAIT.push(it); cpPump();
+    } catch (e) { it.status = 'err'; it.err = 'This file could not be opened. Try a JPEG or PNG.'; }
+    renderStack();
+  });
+}
+// Waits until every picked file is uploaded. Stops with a plain message when one failed.
+async function cpAllDone() {
+  while (S.cp.files.some((f) => ['proc', 'wait', 'busy'].includes(f.status))) await cpSleep(200);
+  if (S.cp.files.some((f) => f.status === 'err')) throw new Error('Some files are not uploaded yet. Tap Retry under them.');
+}
+A.cpfiles = async (d, el) => {
+  const picked = [...el.files]; el.value = '';
+  const C = S.cp;
+  for (const f of picked) {
+    if (C.files.length >= MAX_FILES) { toast('Up to 10 files per post'); break; }
+    if (!/^(image|video)\//.test(f.type)) { toast(`${f.name} is not a photo or video`); continue; }
+    if (f.size > MAX_BYTES) { toast(`${f.name} is larger than 50 MB`); continue; }
+    const it = { id: Math.random().toString(36).slice(2), kind: f.type.startsWith('video/') ? 'video' : 'image', type: f.type, url: URL.createObjectURL(f), view: '', status: 'proc', err: '', media: null, crop: {}, src: null, w: 0, h: 0, orig: null };
+    C.files.push(it);
+    cpProcess(it, f);
+  }
+  autoPick(C); renderStack();
+};
+A.cprm = (d) => {
+  const it = S.cp.files[+d.i]; if (!it) return;
+  S.cp.files.splice(+d.i, 1);
+  const w = CP_WAIT.indexOf(it); if (w >= 0) CP_WAIT.splice(w, 1);
+  URL.revokeObjectURL(it.url); if (it.view) URL.revokeObjectURL(it.view);
+  autoPick(S.cp); renderStack();
+};
+A.cpretry = (d) => {
+  const it = S.cp.files[+d.i]; if (!it) return;
+  if (!it.src) { it.status = 'proc'; it.err = ''; cpProcess(it, it.orig); } else cpQueue(it);
+  renderStack();
+};
+// Moves one photo or video to another place. Posts go out in this order.
+function cpMove(from, to) {
+  const F = S.cp.files; if (from === to || from < 0 || to < 0 || from >= F.length || to >= F.length) return;
+  const [f] = F.splice(from, 1); F.splice(to, 0, f); renderStack();
+}
+A.cpmove = (d) => cpMove(+d.i, +d.to);
+// Shape changes for one platform. Its crops are cleared, so each photo is fitted again for that platform only.
+A.cppr = (d) => {
+  const C = S.cp, p = d.p; if (!(PLAT_RATIOS[p] || []).includes(d.r) || pRatio(C, p) === d.r) return;
+  C.pr = { ...(C.pr || {}), [p]: d.r };
+  for (const it of C.files) if (it.crop) delete it.crop[p];
+  renderStack();
+};
+// Move and zoom for one photo, in one platform's shape. Nothing uploads: the crop is used when the post is published.
+A.cpadjust = (d, el) => {
+  const C = S.cp;
+  let p = d.p || pvPl(C);
+  // From a photo tile (no platform given): use the first picked platform that has its own shape.
+  if (!d.p && pRatio(C, p) === 'orig') { const q = C.plats.find((x) => x !== 'youtube' && pRatio(C, x) !== 'orig'); if (q) p = q; }
+  let it = d.i !== undefined ? C.files[+d.i] : null;
+  if (!it && el) { const tr = el.closest('.pv')?.querySelector('.pv-track'); it = C.files[tr ? pvIndex(tr) : 0]; }
+  if (!it || it.kind !== 'image') return toast('Pick a photo to move and zoom');
+  if (!it.src) return toast('This photo is still getting ready');
+  if (pRatio(C, p) === 'orig') return toast(`${PL[p]} uses the original shape. Pick a shape to crop.`);
+  cpEditor(it, p);
+};
+function cpEditor(it, p) {
+  const C = S.cp, r = pRatio(C, p), W = it.w, H = it.h, SW = Math.min(innerWidth - 56, 340), SH = Math.min(Math.round(innerHeight * 0.42), 380);
+  const cur = it.crop?.[p] || {};
+  const c = { z: cur.z ?? 1, cx: cur.cx ?? null, cy: cur.cy ?? null };
+  const url = URL.createObjectURL(it.src);
+  const ov = document.createElement('div');
+  ov.className = 'cr-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Move and zoom');
+  ov.innerHTML = `<div class="cr-box"><div class="b">Move and zoom</div><p class="xs mu">${esc(PL[p])} · ${esc(r)}. Only ${esc(PL[p])} uses this crop.</p><div class="cr-stage" style="width:${SW}px;height:${SH}px;background:#fff"><img class="cr-img" alt="" src="${url}"><div class="cr-frame"></div></div><label class="cr-z"><span>Zoom</span><input type="range" min="0.5" max="4" step="0.01" value="${c.z}"></label><p class="xs mu">Drag to move. Pinch or scroll to zoom. Zoom out to see the whole photo.</p><div class="cr-btns"><button class="btn sm" data-cr="cancel">Cancel</button><button class="btn sm p" data-cr="ok">Use this crop</button></div></div>`;
+  document.body.appendChild(ov);
+  const stage = ov.querySelector('.cr-stage'), img = ov.querySelector('.cr-img'), frame = ov.querySelector('.cr-frame'), zr = ov.querySelector('input[type=range]');
+  let k = 1;
+  const lay = () => {
+    const rat = RATIOS[r], R = cpRect(W, H, rat, c);
+    zr.value = c.z;
+    const fw = Math.min(SW * 0.92, SH * 0.92 * rat), fh = fw / rat;
+    k = fw / R.w;
+    img.style.width = W * k + 'px'; img.style.height = H * k + 'px';
+    img.style.left = SW / 2 - c.cx * k + 'px'; img.style.top = SH / 2 - c.cy * k + 'px';
+    frame.style.cssText = `width:${fw}px;height:${fh}px;left:${(SW - fw) / 2}px;top:${(SH - fh) / 2}px`;
+  };
+  const P = new Map(); let g0 = null;
+  const pinch = () => { const [a, b] = [...P.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  stage.addEventListener('pointerdown', (e) => { P.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { stage.setPointerCapture(e.pointerId); } catch (_) {} if (P.size === 2) g0 = { d: pinch(), z: c.z }; });
+  stage.addEventListener('pointermove', (e) => {
+    const p0 = P.get(e.pointerId); if (!p0) return;
+    P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (P.size >= 2 && g0) c.z = g0.z * pinch() / g0.d;
+    else if (P.size === 1) { c.cx -= (e.clientX - p0.x) / k; c.cy -= (e.clientY - p0.y) / k; }
+    lay();
+  });
+  const up = (e) => { P.delete(e.pointerId); if (P.size < 2) g0 = null; };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('wheel', (e) => { e.preventDefault(); c.z *= e.deltaY < 0 ? 1.08 : 0.92; lay(); }, { passive: false });
+  zr.addEventListener('input', () => { c.z = +zr.value; lay(); });
+  const close = () => { document.removeEventListener('keydown', onKey); ov.remove(); URL.revokeObjectURL(url); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  ov.querySelector('[data-cr=cancel]').onclick = close;
+  ov.querySelector('[data-cr=ok]').onclick = () => {
+    close();
+    if (!C.files.includes(it)) return;
+    it.crop = { ...(it.crop || {}), [p]: { z: c.z, cx: c.cx, cy: c.cy } }; renderStack();
+  };
+  lay();
+}
+// Preview carousel helpers: the slide closest to the middle of the track is the one shown.
+function pvIndex(tr) { const mid = tr.scrollLeft + tr.clientWidth / 2; let best = 0, bd = Infinity; [...tr.children].forEach((s, i) => { const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = i; } }); return best; }
+function pvGo(tr, i) { const s = tr.children[Math.max(0, Math.min(tr.children.length - 1, i))]; if (s) tr.scrollLeft = s.offsetLeft + s.offsetWidth / 2 - tr.clientWidth / 2; }
+document.addEventListener('scroll', (e) => {
+  const t = e.target; if (!t?.classList?.contains('pv-track')) return;
+  const i = pvIndex(t), wrap = t.parentElement;
+  const n = wrap?.querySelector('.pv-count'); if (n) n.textContent = `${i + 1} of ${t.children.length}`;
+  wrap?.querySelectorAll('.pv-dot').forEach((x, k) => x.classList.toggle('on', k === i));
+}, true);
+A.cpgo = (d, el) => { const tr = el.closest('.pv')?.querySelector('.pv-track'); if (tr) pvGo(tr, pvIndex(tr) + +d.dir); };
+A.cpview = (d, el) => {
+  const tr = el.closest('.pv')?.querySelector('.pv-track'); if (!tr) return;
+  const i = pvIndex(tr), j = i + +d.dir; if (j < 0 || j >= S.cp.files.length) return;
+  cpMove(i, j);
+  const tr2 = document.querySelector('.pv-track'); if (tr2) pvGo(tr2, j);
+};
+A.cpprev = (d) => { S.cp.prevPl = d.p; renderStack(); };
+// Writes a new caption, or a new YouTube title, for one platform. The member's current text is passed so the new one is different.
+A.cpregen = async (d) => {
+  const C = S.cp; if (C.regen) return;
+  const p = d.p, f = d.f, dr = (C.drafts[p] = C.drafts[p] || {});
+  const cur = f === 'title' ? dr.title || '' : dr.caption || '';
+  C.regen = `${p}:${f}`; renderStack();
+  try {
+    const r = await fn('regenerate_caption', { post_id: C.post?.id || '', note: C.note || '', platform: p, field: f, current: cur, has_media: C.files.length > 0 });
+    if (f === 'title') dr.title = r.text; else dr.caption = r.text;
+    toast('New text ready. Check it, then publish.');
+  } catch (e) { toast(needsBackend(e)); }
+  C.regen = ''; renderStack();
+};
 async function uploadFile(f) {
   const tok = await Auth.token();
   const name = f.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
@@ -1702,29 +2041,6 @@ function previewVideo(file) {
     ov.querySelector('[data-cr=ok]').onclick = () => done(true);
   });
 }
-A.cpfiles = async (d, el) => {
-  const picked = [...el.files]; el.value = '';
-  for (const f of picked) {
-    if (S.cp.files.length >= MAX_FILES) { toast('Up to 10 files per post'); break; }
-    if (!/^(image|video)\//.test(f.type)) { toast(`${f.name} is not a photo or video`); continue; }
-    if (f.size > MAX_BYTES) { toast(`${f.name} is larger than 50 MB`); continue; }
-    let file = null;
-    try {
-      if (f.type.startsWith('video/')) { if (await previewVideo(f)) file = f; }
-      else { const c = await cropPhoto(f, { round: false }); if (c) file = new File([await canvasBlob(c, 'image/jpeg', 0.92)], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' }); }
-    } catch (e) { toast('This file could not be added. Try another one.'); }
-    if (file) S.cp.files.push({ file, url: URL.createObjectURL(file), type: file.type });
-  }
-  autoPick(S.cp);
-  renderStack();
-};
-A.cprm = (d) => { const f = S.cp.files.splice(+d.i, 1)[0]; if (f) URL.revokeObjectURL(f.url); autoPick(S.cp); renderStack(); };
-// Moves one photo or video to another place. The first item is the cover.
-function cpMove(from, to) {
-  const F = S.cp.files; if (from === to || from < 0 || to < 0 || from >= F.length || to >= F.length) return;
-  const [f] = F.splice(from, 1); F.splice(to, 0, f); renderStack();
-}
-A.cpmove = (d) => cpMove(+d.i, +d.to);
 // Drag by the "Drag" handle, with mouse or touch: drop on the row you want.
 let CPDRAG = null;
 document.addEventListener('pointerdown', (e) => { const g = e.target.closest?.('.cpgrip'); if (!g || e.button > 0) return; CPDRAG = +g.dataset.i; e.preventDefault(); });
@@ -1756,11 +2072,14 @@ A.cpdraft = async () => {
   // Each platform is checked against the photos and videos: a platform that cannot take them stops the post with the reason.
   const kinds = mediaKinds(C), bad = C.plats.find((p) => capWhy(p, kinds));
   if (bad) return toast(`${PL[bad]} ${capWhy(bad, kinds)}`);
+  // Waits for every photo and video to finish uploading. A failed one stops here with a message.
+  C.busy = C.files.some((f) => f.status !== 'ok') ? 'Uploading…' : 'Writing captions…'; renderStack();
+  try { await cpAllDone(); } catch (e) { C.busy = ''; renderStack(); return toast(e.message); }
   C.busy = 'Writing captions…'; renderStack();
   try {
     if (!C.post) {
-      for (const f of C.files) if (!f.media) f.media = await uploadFile(f);
-      const rows = await db('studio_posts', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ user_id: S.uid, note: C.note, platforms: C.plats, media: C.files.map((f) => f.media), status: 'draft' }) });
+      const media = C.files.map((f) => f.media);
+      const rows = await db('studio_posts', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ user_id: S.uid, note: C.note, platforms: C.plats, media, status: 'draft' }) });
       C.post = rows[0];
     } else {
       await db(`studio_posts?id=eq.${C.post.id}`, { method: 'PATCH', body: JSON.stringify({ note: C.note, platforms: C.plats }) });
@@ -1812,24 +2131,71 @@ A.cpthumbfile = async (d, el) => {
   } catch (e) { toast('This picture could not be used. Try another one.'); }
   C.thumbBusy = ''; renderStack();
 };
+// Renders one photo to a platform's shape (1080 wide, JPEG) and uploads it. Cached per photo, platform, shape and crop.
+async function cpRendered(it, p, r, crop) {
+  const C = S.cp, key = `${it.id}|${p}|${r}|${crop ? [crop.z, crop.cx, crop.cy].join(',') : ''}`;
+  C.rend = C.rend || {};
+  if (C.rend[key]) return C.rend[key];
+  let last;
+  for (let t = 0; t < CP_TRIES; t++) {
+    try {
+      const bmp = await createImageBitmap(it.src);
+      let blob; try { blob = await cpExport(bmp, r, crop); } finally { bmp.close(); }
+      const media = await uploadFile({ file: new File([blob], `${p}-${Date.now()}.jpg`, { type: 'image/jpeg' }), type: 'image/jpeg' });
+      C.rend[key] = media; return media;
+    } catch (e) { last = e; await cpSleep(600 * (t + 1)); }
+  }
+  throw last;
+}
+async function cpPool(list, n, fn) {
+  const out = []; let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const k = i++; out[k] = await fn(list[k]); } }));
+  return out;
+}
+// Per-platform media for every picked platform that has its own shape. Original-shape platforms are left out: they use the originals.
+async function cpPlatMedia(C) {
+  const out = {};
+  for (const p of C.plats) {
+    const r = pRatio(C, p);
+    if (p === 'youtube' || r === 'orig' || !C.files.some((f) => f.kind === 'image')) continue;
+    out[p] = await cpPool(C.files, 3, (it) => (it.kind === 'image' ? cpRendered(it, p, r, it.crop?.[p] || null) : it.media));
+  }
+  return out;
+}
 A.cppub = async () => {
   const C = S.cp; if (!C.post || C.busy) return;
   // Asked once per post: a video post on a platform that takes a thumbnail, with none set. Skipping posts without one.
   if (thumbWanted(C) && !C.thumbs && !C.thumbAsked) { C.askThumb = true; renderStack(); return; }
-  C.busy = 'Publishing…'; renderStack();
+  C.busy = 'Preparing photos…'; renderStack();
   try {
     if (C.plats.includes('discord') && dcBot() && !(C.dcSel || []).length) throw new Error('Pick at least one Discord channel');
-    const r = await fn('studio_publish', { post_id: C.post.id, drafts: C.drafts, discord_channels: C.dcSel || [], thumbs: thumbPayload(C) });
+    let platform_media = {};
+    try { platform_media = await cpPlatMedia(C); } catch (e) { throw new Error('Some photos could not be prepared for a platform. Tap Publish again.'); }
+    C.busy = 'Publishing…'; renderStack();
+    const r = await fn('studio_publish', { post_id: C.post.id, drafts: C.drafts, discord_channels: C.dcSel || [], thumbs: thumbPayload(C), platform_media });
     C.results = r.results || {}; C.step = 'done'; await loadAll();
     toast('Done. See the results.');
   } catch (e) { toast(needsBackend(e)); }
   C.busy = ''; renderStack();
 };
+// The preview's caption and title follow the typed text, and the edit step's boxes follow the preview.
+function pvSync(p) {
+  const d = S.cp.drafts[p] || {};
+  document.querySelectorAll(`[data-mk="${p}:caption"]`).forEach((x) => { x.textContent = pvCapText(d); });
+  document.querySelectorAll(`[data-mk="${p}:title"]`).forEach((x) => { x.textContent = d.title || ''; });
+}
 document.addEventListener('input', (e) => {
   const t = e.target; if (t.matches?.('textarea[data-act="cpnote"]')) S.cp.note = t.value;
-  // Live character count under a platform's caption.
   const dk = t.dataset?.dk; if (!dk) return;
-  const [p] = dk.split(':'), cap = document.querySelector(`[data-dk="${p}:caption"]`), tags = document.querySelector(`[data-dk="${p}:hashtags"]`), cnt = document.querySelector(`[data-cnt="${p}"]`);
+  const [p, f] = dk.split(':');
+  // A caption or title typed in the preview is the same text in the boxes on the edit step, and the other way round.
+  if (f === 'caption' || f === 'title') {
+    const d = (S.cp.drafts[p] = S.cp.drafts[p] || {}); d[f] = t.value;
+    document.querySelectorAll(`[data-dk="${p}:${f}"]`).forEach((x) => { if (x !== t && x.value !== t.value) x.value = t.value; });
+    pvSync(p);
+  }
+  // Live character count under a platform's caption.
+  const cap = document.querySelector(`[data-dk="${p}:caption"]`), tags = document.querySelector(`[data-dk="${p}:hashtags"]`), cnt = document.querySelector(`[data-cnt="${p}"]`);
   if (cnt && cap) cnt.textContent = capCount(p, { caption: cap.value, hashtags: (tags?.value || '').split(/[\s,]+/).filter(Boolean) }, mediaKinds(S.cp).total > 0);
 });
 document.addEventListener('change', (e) => {
@@ -1837,6 +2203,7 @@ document.addEventListener('change', (e) => {
   const [p, f] = el.dataset.dk.split(':'); const d = (S.cp.drafts[p] = S.cp.drafts[p] || {});
   if (f === 'hashtags') d.hashtags = el.value.split(/[\s,]+/).map((s) => s.replace(/^#/, '')).filter(Boolean);
   else d[f] = el.value;
+  pvSync(p);
 });
 
 /* ---------- app icon (owner) ---------- */
