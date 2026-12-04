@@ -397,7 +397,7 @@ button.busy>:not(.bsp){visibility:hidden}
 .pv-mh{display:flex;align-items:center;gap:10px;padding:12px 12px 8px}
 .pv-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;flex:0 0 auto}
 .pv-line{padding:8px 12px 2px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
-.pv-cx:empty::before{content:'Your caption shows here';opacity:.5}
+.pv-cx:empty::before{content:'Caption appears here as you type';opacity:.5}
 .pv-act{display:flex;align-items:center;gap:18px;padding:10px 12px 4px}
 .pv-fbact{display:flex;align-items:center;justify-content:space-around;gap:6px;padding:10px 8px 4px;font-size:13px;font-weight:600;color:#65676b;border-top:1px solid #e4e6eb;margin-top:8px}
 .pv-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -424,6 +424,9 @@ button.busy>:not(.bsp){visibility:hidden}
 .yt-thumb{display:flex;flex-direction:column;gap:4px}
 .yt-thumb img,.yt-th{width:100%;aspect-ratio:16/9;border-radius:10px;object-fit:cover;background:var(--card2);display:grid;place-items:center;font-size:12px;color:var(--mu,#888)}
 .cp-tiles .th{width:auto;height:auto;flex:none}
+.btn.wh{background:#fff;color:#111;border-color:#fff}
+.pub-ov{position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.pub-ov .pub-box{width:100%;max-width:440px;display:flex;flex-direction:column;gap:10px}
 </style>
 </head>
 <body>
@@ -884,7 +887,7 @@ const connOf = (p) => S.integrations.find((i) => i.platform === p);
 const isConn = (p) => connOf(p)?.status === 'connected';
 const activeSvc = () => S.services.filter((s) => s.active);
 const tgtTotal = () => activeSvc().reduce((a, s) => a + (s.daily_target || 0), 0);
-const dayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
+const dayStart = () => { const ymd = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); return new Date(ymd + 'T00:00:00+05:30').toISOString(); };
 const PL = { bluesky: 'Bluesky', mastodon: 'Mastodon', gmail: 'Gmail', threads: 'Threads', youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', x: 'X', telegram: 'Telegram', discord: 'Discord', whatsapp: 'WhatsApp Channel' };
 const STUDIO_PL = ['youtube', 'instagram', 'facebook', 'threads', 'x', 'telegram', 'discord', 'whatsapp'];
 /* Media rules per platform. Same numbers as CAPS in the server code (keep both in step).
@@ -1283,9 +1286,10 @@ function createPage() {
   ${n > 1 ? cpOrderCard(C) : ''}
   <div class="card col"><div class="b">Preview</div>${cpPreview(C)}</div>
   <div class="card col"><div class="b">What is this post about?</div><textarea id="cp-n" data-act="cpnote" placeholder="e.g. Before/after colour grade for a wedding film. Mention that bookings are open.">${esc(C.note)}</textarea></div>
+  <button class="btn wh w big" data-act="cpwrite" ${busy ? 'disabled' : ''}>${busy && C.busyBtn === 'wai' ? esc(busy) : C.wai ? 'Regenerate' : 'Write with AI'}</button>
   <div class="card col"><div class="b">Post on</div><div class="chips">${STUDIO_PL.map(chip).join('')}</div><p class="mu xs">Connected platforms that can take these photos or videos are picked for you. A platform that cannot is shown with the reason. You can change the picks.</p></div>
   ${thumbWanted(C) ? thumbCard(C) : ''}
-  <button class="btn p w big" data-act="cpdraft" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : 'Write captions with AI'}</button></div>`];
+  <button class="btn p w big" data-act="cpdraft" ${busy ? 'disabled' : ''}>${busy && C.busyBtn === 'cap' ? esc(busy) : 'Write captions with AI'}</button>${C.ready ? '<button class="btn p w big" data-act="cpshow">Captions generated, tap to view</button>' : ''}</div>`];
 }
 
 /* ---------- full-screen pages ---------- */
@@ -1345,7 +1349,7 @@ function push(p, a) {
   S.stack.push({ p, a }); closeDrawer(); renderStack();
   if (p === 'client') loadMsgs(a).then(() => { if (S.stack.at(-1)?.a === a) renderStack(); });
   if (p === 'inbox') markRead();
-  if (['access', 'portfolio', 'blocklist'].includes(p)) loadPageData(p).then(() => { if (S.stack.at(-1)?.p === p) renderStack(); }).catch((e) => toast(needsBackend(e)));
+  if (['access', 'portfolio', 'blocklist', 'studiosettings'].includes(p)) loadPageData(p).then(() => { if (S.stack.at(-1)?.p === p) renderStack(); }).catch((e) => toast(needsBackend(e)));
   if (p === 'admin') fn('admin_users').then((r) => { S.users = r.users || []; }).catch((e) => { S.users = []; toast(e.message); }).then(() => { if (S.stack.at(-1)?.p === 'admin') renderStack(); });
   if (p === 'profile' && !S.prof) Auth.me().then((u) => { S.prof = { providers: u?.app_metadata?.providers || (u?.identities || []).map((i) => i.provider) || [], hasPw: !!u?.user_metadata?.has_password }; if (S.stack.at(-1)?.p === 'profile') renderStack(); });
 }
@@ -1370,7 +1374,7 @@ function render(anim) {
 const editing = () => { const a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
 function refresh() { if (!editing()) render(); }
 function openDrawer() {
-  const d = [['users', 'Interested Clients', 'inbox:clients'], ['sliders', 'Outreach Settings', 'p:outreach'], ['gear', 'Settings', 'p:settings'], ['briefcase', 'Portfolio', 'p:portfolio'], ['msg2', 'Message tone', 'p:tone'], ['ban', 'Blocklist', 'p:blocklist'], ['chart', 'Reports', 'p:reports'], ['film', 'Studio', 'tab:studio'], ...(S.owner ? [['userplus', 'Give Access', 'p:access'], ['edit', 'Admin Panel', 'p:admin']] : []), ['shield', 'Privacy Policy', 'p:legal:privacy'], ['file', 'Terms of Service', 'p:legal:terms']];
+  const d = [['users', 'Interested Clients', 'inbox:clients'], ['sliders', 'Outreach Settings', 'p:outreach'], ['gear', 'Settings', 'p:settings'], ['briefcase', 'Portfolio', 'p:portfolio'], ['msg2', 'Message tone', 'p:tone'], ['ban', 'Blocklist', 'p:blocklist'], ['chart', 'Reports', 'p:reports'], ['film', 'Studio', 'tab:studio'], ...(S.owner ? [['userplus', 'Give Access', 'p:access'], ['sliders', 'Studio settings', 'p:studiosettings'], ['edit', 'Admin Panel', 'p:admin']] : []), ['shield', 'Privacy Policy', 'p:legal:privacy'], ['file', 'Terms of Service', 'p:legal:terms']];
   const dark = document.documentElement.dataset.theme !== 'light';
   $('#drawer').innerHTML = `<div class="dh">${logoImg(20)}</div>${(S.blocked ? d.slice(-2) : d).map(([i, l, t]) => `<button class="mi" data-act="dgo" data-t="${t}">${ic(i)}<span>${l}</span></button>`).join('')}<button class="mi" data-act="theme" style="margin-top:auto">${ic(dark ? 'moon' : 'sun')}<span>Mode</span><span class="mu xs" style="margin-left:auto">${dark ? 'Dark' : 'Light'}</span></button><button class="mi" data-act="logout">${ic('logout')}<span>Sign out</span></button>`;
   document.body.classList.add('dr');
@@ -1932,7 +1936,8 @@ A.cpregen = async (d) => {
   const cur = f === 'title' ? dr.title || '' : dr.caption || '';
   C.regen = `${p}:${f}`; renderStack();
   try {
-    const r = await fn('regenerate_caption', { post_id: C.post?.id || '', note: C.note || '', platform: p, field: f, current: cur, has_media: C.files.length > 0 });
+    const rk = `${p}:${f}`; C.rounds = C.rounds || {}; C.rounds[rk] = (C.rounds[rk] || 1) + 1;
+    const r = await fn('regenerate_caption', { post_id: C.post?.id || '', note: C.note || '', platform: p, field: f, current: cur, has_media: C.files.length > 0, has_video: C.files.some((x) => x.kind === 'video'), round: C.rounds[rk] });
     if (f === 'title') dr.title = r.text; else dr.caption = r.text;
     toast('New text ready. Check it, then publish.');
   } catch (e) { toast(needsBackend(e)); }
@@ -2072,10 +2077,15 @@ A.cpdraft = async () => {
   // Each platform is checked against the photos and videos: a platform that cannot take them stops the post with the reason.
   const kinds = mediaKinds(C), bad = C.plats.find((p) => capWhy(p, kinds));
   if (bad) return toast(`${PL[bad]} ${capWhy(bad, kinds)}`);
+  C.busyBtn = 'cap'; C.ready = false;
   // Waits for every photo and video to finish uploading. A failed one stops here with a message.
   C.busy = C.files.some((f) => f.status !== 'ok') ? 'Uploading…' : 'Writing captions…'; renderStack();
-  try { await cpAllDone(); } catch (e) { C.busy = ''; renderStack(); return toast(e.message); }
-  C.busy = 'Writing captions…'; renderStack();
+  try { await cpAllDone(); } catch (e) { C.busy = ''; C.busyBtn = ''; renderStack(); return toast(e.message); }
+  // Staged labels: one per platform, cycling while the answer is on its way. These are timed labels, not live progress.
+  const names = C.plats.map((p) => PL[p] || p); let k = 0;
+  const stage = () => { C.busy = `Writing caption for ${names[k % names.length]}…`; k++; cpBusyText(C.busy); };
+  C.busy = `Writing caption for ${names[0]}…`; renderStack();
+  const tm = setInterval(stage, 2500);
   try {
     if (!C.post) {
       const media = C.files.map((f) => f.media);
@@ -2086,12 +2096,70 @@ A.cpdraft = async () => {
       C.post.note = C.note; C.post.platforms = [...C.plats];
     }
     const r = await fn('studio_draft', { post_id: C.post.id, has_thumb: !!C.thumbs });
-    C.drafts = r.drafts || {}; C.noteAi = r.note; C.step = 'edit';
+    C.drafts = r.drafts || {}; C.noteAi = r.note;
+    // First write stays on this step with a button to view; a rewrite from the check step stays there.
+    if (C.step === 'edit') { C.step = 'edit'; } else { C.ready = true; }
     if (C.plats.includes('discord') && dcBot()) { if (!S.dc) await dcLoad(); if (!C.dcAi?.manual) await dcSuggest(C, true); }
   } catch (e) { toast(needsBackend(e)); }
-  C.busy = ''; renderStack();
+  clearInterval(tm); C.busy = ''; C.busyBtn = ''; renderStack();
+  if (C.ready) toast('Captions generated, tap to view');
 };
+A.cpshow = () => { S.cp.step = 'edit'; S.cp.ready = false; renderStack(); };
 A.cpredraft = () => A.cpdraft();
+// Button text updates in place so the page does not rebuild while a call is running.
+function cpBusyText(t) { const b = document.querySelector(`[data-act="${S.cp.busyBtn === 'wai' ? 'cpwrite' : 'cpdraft'}"]`); if (b) b.textContent = t; }
+const blobB64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('frame')); r.readAsDataURL(b); });
+// Up to three still frames: photos as they are, a video at about half a second. Sent only for writing text; nothing is stored.
+async function cpFrames(files) {
+  const out = [];
+  for (const f of files.filter((x) => x.file).slice(0, 3)) {
+    const url = URL.createObjectURL(f.file);
+    try {
+      let src, w, h;
+      if (f.kind === 'video') {
+        src = document.createElement('video'); src.muted = true; src.playsInline = true; src.preload = 'auto'; src.src = url;
+        await new Promise((ok, no) => { src.onloadeddata = ok; src.onerror = () => no(new Error('frame')); });
+        src.currentTime = Math.min(0.5, (src.duration || 1) / 2);
+        await new Promise((ok) => { src.onseeked = ok; });
+        w = src.videoWidth; h = src.videoHeight;
+      } else {
+        src = new Image(); src.src = url; await src.decode(); w = src.naturalWidth; h = src.naturalHeight;
+      }
+      const k = Math.min(1, 768 / Math.max(w, h, 1)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+      const b = await canvasBlob(c, 'image/jpeg', 0.8);
+      out.push({ mime: 'image/jpeg', data: await blobB64(b) });
+    } finally { URL.revokeObjectURL(url); }
+  }
+  return out;
+}
+A.cpwrite = async () => {
+  const C = S.cp; if (C.busy) return;
+  C.note = ($('#cp-n')?.value ?? C.note ?? '').trim();
+  if (!C.files.length) return toast('Add a photo or video first');
+  const kinds = mediaKinds(C);
+  const key = C.files.map((f) => `${f.file?.name}:${f.file?.size}:${f.file?.lastModified}`).join('|');
+  C.busyBtn = 'wai';
+  C.busy = kinds.total === 1 ? (kinds.vid ? 'Analysing video…' : 'Analysing image…') : 'Analysing images…';
+  renderStack();
+  try {
+    // The analysis is kept for the same media, so Regenerate does not look at the media again.
+    let wai = C.wai && C.wai.key === key ? C.wai : null;
+    if (!wai) {
+      const frames = await cpFrames(C.files);
+      const a = await fn('studio_analyse', { frames, images: kinds.img, videos: kinds.vid });
+      wai = { key, summary: a.summary || '', topic: a.topic || '' }; C.wai = wai;
+    }
+    C.busy = 'Writing text…'; cpBusyText(C.busy);
+    const seen = [C.note, wai.summary ? `What the photos or video show: ${wai.summary}` : ''].filter(Boolean).join('\n');
+    const r = await fn('regenerate_caption', { post_id: C.post?.id || '', note: seen.slice(0, 1000), platform: C.plats[0] || 'instagram', field: 'topic', current: C.note || '', has_media: true, has_video: !!kinds.vid, round: 1 });
+    if (r.text) C.note = String(r.text).slice(0, 1000);
+    toast('Text written. Check it, or tap Regenerate for another try.');
+  } catch (e) { toast(needsBackend(e)); }
+  C.busy = ''; C.busyBtn = ''; renderStack();
+};
+
 A.cpycap = (d) => { const p = S.posts.find((x) => x.id === d.id); copyText(capOf(p, d.p)); };
 A.cpycapd = (d) => copyText(capText(S.cp.drafts[d.p] || {}));
 A.cplesson = async () => {
@@ -2167,17 +2235,31 @@ A.cppub = async () => {
   // Asked once per post: a video post on a platform that takes a thumbnail, with none set. Skipping posts without one.
   if (thumbWanted(C) && !C.thumbs && !C.thumbAsked) { C.askThumb = true; renderStack(); return; }
   C.busy = 'Preparing photos…'; renderStack();
+  pubOv(C, 'wait');
   try {
     if (C.plats.includes('discord') && dcBot() && !(C.dcSel || []).length) throw new Error('Pick at least one Discord channel');
     let platform_media = {};
     try { platform_media = await cpPlatMedia(C); } catch (e) { throw new Error('Some photos could not be prepared for a platform. Tap Publish again.'); }
     C.busy = 'Publishing…'; renderStack();
-    const r = await fn('studio_publish', { post_id: C.post.id, drafts: C.drafts, discord_channels: C.dcSel || [], thumbs: thumbPayload(C), platform_media });
+    const r = await fn('studio_publish', { post_id: C.post.id, drafts: C.drafts, discord_channels: C.dcSel || [], thumbs: thumbPayload(C), platform_media, topic: C.note || '' });
     C.results = r.results || {}; C.step = 'done'; await loadAll();
-    toast('Done. See the results.');
-  } catch (e) { toast(needsBackend(e)); }
+    pubOv(C, 'done');
+  } catch (e) { pubOv(C, 'err', needsBackend(e)); }
   C.busy = ''; renderStack();
 };
+// Full-screen overlay while publishing. One request covers every platform, so each line shows "Sending…" until the answer comes back.
+function pubOv(C, mode, msg) {
+  let ov = document.getElementById('pub-ov');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'pub-ov'; ov.className = 'pub-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); document.body.appendChild(ov); }
+  const rows = (C.plats || []).map((p) => `<div class="row sm" style="padding:6px 0;border-top:1px solid var(--bd)"><span class="grow">${esc(PL[p] || p)}</span><span class="mu xs">Sending…</span></div>`).join('');
+  let body;
+  if (mode === 'wait') body = `<div class="b">Publishing, please wait</div><p class="mu sm">Keep this screen open until it finishes.</p>${rows}`;
+  else if (mode === 'done') body = `<div class="b">Publishing complete</div>${Object.entries(C.results || {}).map(([k, r]) => resLine(k, r, C.post)).join('') || '<p class="mu sm">Nothing was published.</p>'}<div class="row wrap"><button class="btn p" data-act="pubok">OK</button><button class="btn" data-act="pubback">Back to studio</button></div>`;
+  else body = `<div class="b">Publishing did not finish</div><p class="sm">${esc(msg || 'Try again.')}</p><div class="row wrap"><button class="btn p" data-act="pubok">OK</button></div>`;
+  ov.innerHTML = `<div class="pub-box">${body}</div>`;
+}
+A.pubok = () => document.getElementById('pub-ov')?.remove();
+A.pubback = () => { document.getElementById('pub-ov')?.remove(); A.pop(); };
 // The preview's caption and title follow the typed text, and the edit step's boxes follow the preview.
 function pvSync(p) {
   const d = S.cp.drafts[p] || {};
@@ -2349,6 +2431,7 @@ async function loadPageData(p) {
   if (p === 'access' && S.owner) { const r = await fn('admin_users'); S.users = r.users || []; }
   if (p === 'portfolio') { const pf = await db('portfolio_items?select=*&order=created_at.asc').catch(() => null); if (pf) S.portfolio = pf; }
   if (p === 'blocklist') { const bl = await db('blocklist?select=*&order=created_at.asc').catch(() => null); if (bl) S.blist = bl; }
+  if (p === 'studiosettings' && S.owner) { S.ss = await fn('studio_settings_get').catch(() => ({ on: {}, socials: {}, links: [], dm: false, dm_keyword: 'EDIT' })); }
 }
 
 function pfPage() {
@@ -2393,10 +2476,46 @@ function extraPage(pg) {
   if (pg.p === 'access') return accessPage();
   if (pg.p === 'portfolio') return pfPage();
   if (pg.p === 'tone') return tonePage();
+  if (pg.p === 'studiosettings') return ssPage();
   if (pg.p === 'blocklist') return blPage();
   if (pg.p === 'reports') return rpPage();
   return null;
 }
+
+/* ---------- Studio settings (owner only) ---------- */
+const SS_ITEMS = [['website', 'Website'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['threads', 'Threads'], ['gmail', 'Gmail'], ['whatsapp', 'WhatsApp'], ['other', 'Other link']];
+const SS_SOC = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['threads', 'Threads']];
+function ssPage() {
+  const s = S.ss; if (!s || !Object.keys(s).length) return ['Studio settings', '<div class="col"><p class="mu sm">Loading…</p></div>'];
+  const on = s.on || {}, so = s.socials || {};
+  return ['Studio settings', `<div class="col">
+  <div class="card col"><div class="b">Caption settings</div><p class="mu xs">Tap what you want at the end of your captions. Only the ones you pick are added. YouTube gets your follow list. Instagram gets the DM line, not the follow list.</p>
+  <div class="chips">${SS_ITEMS.map(([k, l]) => `<button class="chip ${on[k] ? 'sel' : ''}" data-act="sston" data-v="${k}">${l}</button>`).join('')}</div></div>
+  <div class="card col"><div class="b">Your details</div>
+  <div class="fld"><label>Website</label><input id="ss-w" type="url" value="${esc(s.website || '')}" autocapitalize="none" placeholder="https://your-site.com"></div>
+  <div class="fld"><label>Contact email</label><input id="ss-e" type="email" value="${esc(s.email || '')}" autocapitalize="none"></div>
+  <div class="fld"><label>WhatsApp number (with country code)</label><input id="ss-wa" value="${esc(s.whatsapp || '')}" placeholder="+91..."></div>
+  <div class="fld"><label>Other link</label><input id="ss-o" value="${esc((s.links || [])[0] || '')}" autocapitalize="none"></div>
+  ${SS_SOC.map(([k, l]) => `<div class="fld"><label>${l} link</label><input id="ss-s-${k}" value="${esc(so[k] || '')}" autocapitalize="none"></div>`).join('')}</div>
+  <div class="card col"><div class="b">Instagram and Facebook DM</div><p class="mu xs">When on, captions ask people to send a word by DM to get the edit quote.</p>
+  <div class="chips"><button class="chip ${s.dm ? 'sel' : ''}" data-act="ssdm">${s.dm ? 'DM line on' : 'DM line off'}</button></div>
+  <div class="fld"><label>DM word</label><input id="ss-kw" value="${esc(s.dm_keyword || 'EDIT')}" maxlength="20"></div></div>
+  <button class="btn p w big" data-act="ssave">Save Studio settings</button></div>`];
+}
+// Keeps what was typed before a toggle re-draws the page.
+function ssRead() {
+  const s = S.ss; if (!s || !Object.keys(s).length || !$('#ss-w')) return s;
+  s.website = $('#ss-w').value.trim(); s.email = $('#ss-e').value.trim(); s.whatsapp = $('#ss-wa').value.trim();
+  s.links = [$('#ss-o').value.trim()].filter(Boolean); s.dm_keyword = $('#ss-kw').value.trim() || 'EDIT';
+  s.socials = s.socials || {}; SS_SOC.forEach(([k]) => { s.socials[k] = $('#ss-s-' + k).value.trim(); });
+  return s;
+}
+A.sston = (d) => { const s = ssRead(); if (!s) return; s.on = s.on || {}; s.on[d.v] = !s.on[d.v]; renderStack(); };
+A.ssdm = () => { const s = ssRead(); if (!s) return; s.dm = !s.dm; renderStack(); };
+A.ssave = async () => {
+  const s = ssRead(); if (!s) return;
+  try { S.ss = await fn('studio_settings_save', { settings: s }); renderStack(); toast('Saved'); } catch (e) { toast(needsBackend(e)); }
+};
 
 /* ---------- actions (override the older direct-to-database versions) ---------- */
 const reloadUsers = async () => { const r = await fn('admin_users'); S.users = r.users || []; renderStack(); };
