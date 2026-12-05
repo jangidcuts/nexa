@@ -1314,7 +1314,7 @@ function createPage() {
     const auto = sel && (C.auto || []).includes(p) ? ' · Auto-picked' : '';
     return `<button class="chip big ${off ? '' : 'gon'} ${sel ? 'sel' : ''}" data-act="cpplat" data-p="${p}" ${off ? 'disabled' : ''}>${PL[p]}${nt}${auto}</button>`;
   };
-  return ['Create Post', `<div class="col cp-col"><div class="card col"><div class="b">Photos or video</div>${n ? `<div class="thumbs cp-tiles">${cpTiles(C)}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}${note ? `<p class="mu xs" role="status">${esc(note)}</p>` : ''}<input type="file" id="cp-f" accept="*/*" multiple class="sr-only" data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
+  return ['Create Post', `<div class="col cp-col"><div class="card col"><div class="b">Photos or video</div>${n ? `<div class="thumbs cp-tiles">${cpTiles(C)}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}${note ? `<p class="mu xs" role="status">${esc(note)}</p>` : ''}${C.pickNote ? `<p class="b xs" role="alert">${esc(C.pickNote)}</p>` : ''}<button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
   ${n > 1 ? cpOrderCard(C) : ''}
   <div class="card col"><div class="b">Preview</div>${cpPreview(C)}</div>
   <div class="card col"><div class="b">What is this post about?</div><textarea id="cp-n" data-act="cpnote" placeholder="Type in any words, Hinglish is fine. Leave it empty and the AI fills it from your photo or video.">${esc(C.note)}</textarea></div>
@@ -1865,18 +1865,42 @@ async function cpAllDone() {
   while (S.cp.files.some((f) => ['proc', 'wait', 'busy'].includes(f.status))) await cpSleep(200);
   if (S.cp.files.some((f) => f.status === 'err')) throw new Error('Some files are not uploaded yet. Tap Retry under them.');
 }
+// The file picker input sits on the page body, not inside the page, so a redraw while the phone's picker is open cannot drop the choice.
+let PICK_IN = null;
+function pickInput() {
+  if (PICK_IN) return PICK_IN;
+  const el = document.createElement('input');
+  el.type = 'file'; el.id = 'cp-f'; el.accept = '*/*'; el.multiple = true; el.className = 'sr-only';
+  el.addEventListener('change', () => { A.cpfiles({}, el); });
+  document.body.appendChild(el); PICK_IN = el; return el;
+}
+// Some phones give a video no type. Then the file ending decides.
+const VID_EXT = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp', mkv: 'video/x-matroska' };
+const IMG_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' };
+function pickedType(f) {
+  if (/^(image|video)\//.test(f.type || '')) return f.type;
+  const ext = (String(f.name || '').split('.').pop() || '').toLowerCase();
+  return VID_EXT[ext] || IMG_EXT[ext] || '';
+}
 A.cpfiles = async (d, el) => {
-  const picked = [...el.files]; el.value = '';
-  const C = S.cp;
-  for (const f of picked) {
-    if (C.files.length >= MAX_FILES) { toast('Up to 10 files per post'); break; }
-    if (!/^(image|video)\//.test(f.type)) { toast(`${f.name} is not a photo or video`); continue; }
-    if (f.size > MAX_BYTES) { toast(`${f.name} is larger than 50 MB`); continue; }
-    const it = { id: Math.random().toString(36).slice(2), kind: f.type.startsWith('video/') ? 'video' : 'image', type: f.type, url: URL.createObjectURL(f), view: '', status: 'proc', err: '', media: null, crop: {}, src: null, w: 0, h: 0, dur: 0, orig: null };
-    C.files.push(it);
-    cpProcess(it, f);
+  const picked = [...(el.files || [])]; el.value = '';
+  const C = S.cp; C.pickNote = '';
+  try {
+    for (const f0 of picked) {
+      if (C.files.length >= MAX_FILES) { C.pickNote = 'Up to 10 files per post. Remove one to add another.'; toast('Up to 10 files per post'); break; }
+      const type = pickedType(f0);
+      if (!/^(image|video)\//.test(type)) { C.pickNote = `${f0.name} is not a photo or video. Use a JPEG, PNG or video file.`; toast(C.pickNote); continue; }
+      if (f0.size > MAX_BYTES) { C.pickNote = `${f0.name} is larger than 50 MB. Pick a shorter or smaller video.`; toast(C.pickNote); continue; }
+      const f = type === f0.type ? f0 : new File([f0], f0.name, { type });
+      const it = { id: Math.random().toString(36).slice(2), kind: type.startsWith('video/') ? 'video' : 'image', type, url: URL.createObjectURL(f), view: '', status: 'proc', err: '', media: null, crop: {}, src: null, w: 0, h: 0, dur: 0, orig: null };
+      C.files.push(it);
+      cpProcess(it, f);
+    }
+    autoPick(C);
+  } catch (e) {
+    C.pickNote = 'That file could not be added. Try another one.';
   }
-  autoPick(C); renderStack();
+  renderStack();
 };
 A.cprm = (d) => {
   const it = S.cp.files[+d.i]; if (!it) return;
@@ -2033,7 +2057,7 @@ async function cpEnsureSrc(C) {
 A.cpback = async () => { const C = S.cp; C.step = 'pick'; C.ready = false; C.askThumb = false; renderStack(); try { await cpSave(C); } catch (e) { toast(needsBackend(e)); } };
 // Coming back to Create keeps an unfinished post (media, platforms, captions, crops). A finished or missing one starts clean.
 A.create = () => { if (S.owner && (!S.cp || !S.cp.drafts || !S.cp.results || S.cp.step === 'done')) cpReset(); push('create'); };
-A.cppick = () => $('#cp-f')?.click();
+A.cppick = () => pickInput().click();
 /* Photo and video picks: preview first, nothing is uploaded until the member presses Upload. */
 const canvasBlob = (c, type, q) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('encode'))), type, q));
 function pickShell(title, tip, sw, sh) {
@@ -2287,7 +2311,17 @@ async function cpCanvas(src, w, h) {
 async function cpLook(C) {
   const key = waiKey(C);
   if (C.wai && C.wai.key === key) return C.wai;
-  const kinds = mediaKinds(C), { frames, lengths, missed } = await cpFrames(C.files);
+  const kinds = mediaKinds(C);
+  // Sampling gets a hard time limit. If it runs late, the text is written without the picture look.
+  const FRAME_TIME_MS = 15000;
+  let timer;
+  const none = { frames: [], lengths: [], missed: C.files.length };
+  const got = await Promise.race([
+    cpFrames(C.files).catch(() => none),
+    new Promise((r) => { timer = setTimeout(() => r(none), FRAME_TIME_MS); }),
+  ]);
+  clearTimeout(timer);
+  const { frames, lengths, missed } = got;
   const a = await fn('studio_analyse', { frames, images: kinds.img, videos: kinds.vid, lengths: lengths.map((l, i) => `video ${i + 1}: ${l}`), missed });
   C.wai = { key, topic: a.topic || '', summary: a.summary || '', description: a.description || a.summary || '' };
   return C.wai;
