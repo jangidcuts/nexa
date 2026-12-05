@@ -1151,7 +1151,7 @@ const dcResLine = (p, r) => `<div class="res"><span class="pn">${PL[p] || p}</sp
 // AI pick line: says what the AI chose and why, or that the owner changed the picks.
 const dcAiLine = (C) => { const a = C.dcAi; if (!a) return ''; if (a.manual) return '<p class="mu xs">You chose these channels.</p>'; if (a.ids?.length) return `<p class="xs">${badge('AI picked', 'gok')} ${esc(a.reason || '')}</p>`; return a.reason ? `<p class="mu xs">${esc(a.reason)}</p>` : ''; };
 const dcPick = (C) => !C.plats.includes('discord') || !dcBot() ? '' : `<div class="card col"><div class="row"><span class="grow b">Discord channels</span><button class="link" data-act="dcrefresh" style="padding:0">Refresh</button>${(S.dc?.channels || []).length ? '<button class="btn sm" data-act="dcsuggest">Re-pick with AI</button>' : ''}</div>${(S.dc?.channels || []).length ? `<div class="chips">${S.dc.channels.map((c) => `<button class="chip big ${(C.dcSel || []).includes(c.id) ? 'sel' : ''}" data-act="cpdc" data-id="${esc(c.id)}">#${esc(c.name)}</button>`).join('')}</div>${dcAiLine(C)}<p class="mu xs">Tap the channels to post in. Each channel gets its own result.</p>` : '<p class="mu xs">No channels loaded yet. Tap Refresh.</p>'}</div>`;
-const resLine = (p, r, post) => Array.isArray(r.channels) ? dcResLine(p, r) : `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.status === 'posted' ? `<span class="okc">Posted</span>${r.thumb && r.thumb.ok === false ? `, thumbnail failed: ${esc(r.thumb.error || 'unknown reason')}` : ''}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}` : r.status === 'manual' ? `Copy and post it yourself <button class="link" data-act="cpycap" data-id="${post.id}" data-p="${p}" style="padding:0 0 0 6px">Copy caption</button>` : `<span class="bad">${esc(r.error || 'Failed')}</span>`}</span></div>`;
+const resLine = (p, r, post) => Array.isArray(r.channels) ? dcResLine(p, r) : `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.status === 'posted' ? `<span class="okc">Posted</span>${r.thumb && r.thumb.ok === false ? `, thumbnail failed: ${esc(r.thumb.error || 'unknown reason')}` : ''}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}${r.note ? `<br><span class="mu xs">${esc(r.note)}</span>` : ''}` : r.status === 'manual' ? `Copy and post it yourself <button class="link" data-act="cpycap" data-id="${post.id}" data-p="${p}" style="padding:0 0 0 6px">Copy caption</button>` : `<span class="bad">${esc(r.error || 'Failed')}</span>`}</span></div>`;
 function studioView() {
   if (!S.owner) return ownerLine();
   const thumb = (p) => { const m = (p.media || [])[0]; return m ? (m.type === 'image' ? `<img class="hthumb" src="${esc(m.url)}" alt="" loading="lazy">` : `<span class="hthumb">${ic('play', 20)}</span>`) : `<span class="hthumb">${ic('file', 20)}</span>`; };
@@ -1251,7 +1251,7 @@ function pvMock(C, pl, rat, d) {
   const media = `<div class="pv-track">${pvSlides(C, pl, rat)}</div>${pvBar(C, pl, rat)}`;
   const cap = `<span class="pv-cx" data-mk="${pl}:caption">${esc(pvCapText(d))}</span>`;
   const act = (...ks) => `<div class="pv-act">${ks.map((k) => pvIco(k)).join('')}</div>`;
-  if (pl === 'youtube' && vidShort(C)) { const tag = /#shorts/i.test(`${d.title || ''} ${d.caption || ''}`) ? '' : ' #Shorts'; return `<div class="pv-shorts-top xs"><span class="b">Shorts</span></div>${media}<div class="pv-yt-title sm" data-mk="youtube:title">${esc(d.title || '')}</div><div class="pv-desc xs">${cap}${esc(tag)}</div><div class="xs" style="opacity:.65;padding:2px 12px 12px">${user} · Shorts</div>`; }
+  if (pl === 'youtube' && vidShort(C)) { return `<div class="pv-shorts-top xs"><span class="b">Shorts</span></div>${media}<div class="pv-yt-title sm" data-mk="youtube:title">${esc(d.title || '')}</div><div class="pv-desc xs">${cap}</div><div class="xs" style="opacity:.65;padding:2px 12px 12px">${user} · Shorts</div>`; }
   if (pl === 'youtube') return `${media}<div class="pv-yt-title" data-mk="youtube:title">${esc(d.title || '')}</div><div class="xs" style="padding:2px 12px 0;opacity:.65">${user} · Just now</div><div class="pv-desc sm">${cap}</div><div class="yt-thumb" style="padding:10px 12px 12px"><span class="xs mu">Thumbnail</span>${C.thumbs?.wide ? `<img src="${C.thumbs.wide.url}" alt="Thumbnail">` : '<div class="yt-th">No thumbnail yet</div>'}</div>`;
   if (pl === 'facebook') return `${head('Just now · Public')}<div class="pv-line">${cap}</div>${media}<div class="pv-fbact">${pvIco('heart', 18)}<span>Like</span>${pvIco('comment', 18)}<span>Comment</span>${pvIco('share', 18)}<span>Share</span></div>`;
   if (pl === 'threads') return `${head('Just now')}<div class="pv-line">${cap}</div>${media}${act('heart', 'comment', 'repost', 'send')}`;
@@ -1965,6 +1965,8 @@ A.cpregen = async (d) => {
   const C = S.cp; if (C.regen) return;
   const p = d.p, f = d.f; C.drafts = C.drafts || {}; const dr = (C.drafts[p] = C.drafts[p] || {});
   const cur = f === 'title' ? dr.title || '' : dr.caption || '';
+  // The box text is the member's (AI or typed or edited). Regenerate replaces it, so it asks first when there is text in the box.
+  if (cur.trim() && !window.confirm('Write new text? This replaces what is in the box now, including your edits.')) return;
   C.regen = `${p}:${f}`; renderStack();
   try {
     const rk = `${p}:${f}`; C.rounds = C.rounds || {}; C.rounds[rk] = (C.rounds[rk] || 1) + 1;
@@ -2146,6 +2148,8 @@ A.cpcont = async (d) => {
 A.cpdraft = () => runCpDraft('cap');
 async function runCpDraft(btn) {
   const C = S.cp; if (C.busy) return;
+  // Writing again replaces the text in every box, including the member's edits: ask first when there is text in them.
+  if (Object.values(C.drafts || {}).some((d) => d && (d.caption || d.title)) && !window.confirm('Write the captions again? This replaces the text in every box, including your edits.')) return;
   C.note = ($('#cp-n')?.value ?? C.note ?? '').trim();
   if (!C.plats.length) return toast('Pick at least one platform');
   if (!C.note && !C.files.length) return toast('Add a photo or video, or write what the post is about');
@@ -2372,6 +2376,7 @@ A.cppub = async () => {
       const res = (r.results || {})[p] || { status: 'error', error: 'No answer for this platform. Tap Publish again.' };
       C.results = { ...(C.results || {}), [p]: res };
       row.url = res.url || '';
+      row.note = res.note || '';
       if (res.status === 'posted') row.state = 'ok';
       else if (res.status === 'manual') row.state = 'manual';
       else { row.state = 'fail'; row.reason = res.error || res.reason || 'Not posted. Try again later.'; }
@@ -2394,7 +2399,7 @@ function pubOv(C, mode, msg) {
       : r.state === 'manual' ? '<span class="mu" aria-label="Copy and post it yourself">&#9679;</span>' : '<span class="mu">&middot;</span>';
     const sub = r.state === 'wait' ? 'Waiting'
       : r.state === 'busy' ? 'Publishing…'
-      : r.state === 'ok' ? `Posted${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}`
+      : r.state === 'ok' ? `Posted${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}${r.note ? `<br>${esc(r.note)}` : ''}`
       : r.state === 'manual' ? 'Copy and post it yourself'
       : esc(r.reason || 'Not posted. Try again later.');
     return `<div class="pub-row"><span class="grow sm">${esc(PL[r.p] || r.p)}</span>${mark}<span class="xs ${r.state === 'fail' ? 'bad' : 'mu'}" style="max-width:62%;text-align:right">${sub}</span></div>`;
@@ -2423,6 +2428,8 @@ document.addEventListener('input', (e) => {
     document.querySelectorAll(`[data-dk="${p}:${f}"]`).forEach((x) => { if (x !== t && x.value !== t.value) x.value = t.value; });
     pvSync(p);
   }
+  // Hashtags follow the typing too, so Back and Publish always use what is on screen.
+  if (f === 'hashtags') { const d = (S.cp.drafts[p] = S.cp.drafts[p] || {}); d.hashtags = t.value.split(/[\s,]+/).map((s) => s.replace(/^#/, '')).filter(Boolean); pvSync(p); }
   // Live character count under a platform's caption.
   const cap = document.querySelector(`[data-dk="${p}:caption"]`), tags = document.querySelector(`[data-dk="${p}:hashtags"]`), cnt = document.querySelector(`[data-cnt="${p}"]`);
   if (cnt && cap) cnt.textContent = capCount(p, { caption: cap.value, hashtags: (tags?.value || '').split(/[\s,]+/).filter(Boolean) }, mediaKinds(S.cp).total > 0);
