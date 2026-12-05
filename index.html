@@ -885,7 +885,7 @@ Object.assign(IC, {
 });
 let S = { tab: 'dash', stack: [], inboxTab: 'clients', ls: '', lf: 'all', chat: [], draft: [], up: false, prospects: [], services: [], keywords: [], lessons: [], integrations: [], allowed: [], activity: [], notifs: [], msgs: {}, chatUnread: false, lastSeenAt: '', prof: null, legal: {}, settings: {}, owner: false, uid: '', email: '', busy: false, searching: false, lang: localStorage.getItem('nexa.lang') || 'hi-IN',
   status: null, configured: {}, running: false, runBusy: false, todayOut: [], posts: [], icon: '', users: null, blocked: '', svcErr: false, newTgt: 20, mastoTok: false,
-  cp: { files: [], note: '', plats: [], post: null, drafts: null, results: null, step: 'pick', busy: '' } };
+  cp: { files: [], note: '', plats: [], post: null, drafts: {}, results: {}, step: 'pick', busy: '', caps: null } };
 const connOf = (p) => S.integrations.find((i) => i.platform === p);
 const isConn = (p) => connOf(p)?.status === 'connected';
 const activeSvc = () => S.services.filter((s) => s.active);
@@ -1257,7 +1257,7 @@ function pvMock(C, pl, rat, d) {
 }
 // Preview: one platform at a time, full width, shown the way the platform shows it. Its shape picker, its caption box with Regenerate, and its own media controls. Unsupported platforms are faded, with the reason.
 function cpPreview(C) {
-  const kinds = mediaKinds(C), pl = pvPl(C), rat = pRatio(C, pl), why = capWhy(pl, kinds), d = C.drafts[pl] || {};
+  const kinds = mediaKinds(C), pl = pvPl(C), rat = pRatio(C, pl), why = capWhy(pl, kinds), d = (C.drafts || {})[pl] || {};
   const chips = STUDIO_PL.map((p) => { const w = capWhy(p, kinds) || (p !== 'whatsapp' && !isConn(p) ? 'not connected' : ''); return `<button class="chip ${p === pl ? 'sel' : ''} ${w ? 'fade' : ''}" data-act="cpprev" data-p="${p}">${PL[p]}${w ? ` · ${esc(w)}` : ''}</button>`; }).join('') + [['linkedin', 'LinkedIn'], ['bluesky', 'Bluesky'], ['mastodon', 'Mastodon']].map(([, n]) => `<button class="chip fade" disabled>${n} · not posted by NEXA</button>`).join('');
   const shapes = kinds.img === 0 && kinds.vid > 0 ? [] : (PLAT_RATIOS[pl] || []);
   const shape = shapes.length > 1 ? `<div class="pv-shape"><span class="xs mu">Shape for ${esc(PL[pl])}</span><div class="chips">${shapes.map((k) => `<button class="chip ${k === rat ? 'sel' : ''}" data-act="cppr" data-p="${pl}" data-r="${k}">${k === 'orig' ? 'Original' : k}</button>`).join('')}</div></div>` : '';
@@ -1275,13 +1275,13 @@ function createPage() {
   }
   if (C.step === 'edit') {
     const rg = (p, f) => `<button class="btn sm" data-act="cpregen" data-p="${p}" data-f="${f}" ${C.regen ? 'disabled' : ''}>${C.regen === `${p}:${f}` ? 'Writing…' : 'Regenerate'}</button>`;
-    const box = (p) => { const d = C.drafts[p] || {}; return `<div class="card col"><div class="row"><span class="grow b">${PL[p]}</span>${p === 'whatsapp' ? `<button class="btn sm" data-act="cpycapd" data-p="${p}">${ic('copy', 14)} Copy</button>` : ''}</div>
+    const box = (p) => { const d = (C.drafts || {})[p] || {}; return `<div class="card col"><div class="row"><span class="grow b">${PL[p]}</span>${p === 'whatsapp' ? `<button class="btn sm" data-act="cpycapd" data-p="${p}">${ic('copy', 14)} Copy</button>` : ''}</div>
       ${p === 'youtube' ? `<div class="fld"><div class="row"><label class="grow">Title</label>${rg(p, 'title')}</div><input data-dk="${p}:title" value="${esc(d.title || '')}" maxlength="100"></div>` : ''}<div class="fld"><div class="row"><label class="grow">${p === 'youtube' ? 'Description' : 'Caption'}</label>${rg(p, 'caption')}</div><textarea data-dk="${p}:caption" style="min-height:120px">${esc(d.caption || '')}</textarea></div><p class="mu xs" data-cnt="${p}">${capCount(p, d, mediaKinds(C).total > 0)}</p>
       ${['youtube', 'telegram', 'discord', 'whatsapp'].includes(p) ? '' : `<div class="fld"><label>Hashtags</label><input data-dk="${p}:hashtags" value="${esc((d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' '))}" autocapitalize="none"></div>`}</div>`; };
     const n = C.plats.filter((p) => p !== 'whatsapp').length;
     return ['Check and publish', `<div class="col"><p class="mu xs">${esc(C.noteAi || 'Captions and hashtags are written from NEXA\'s own knowledge. No live trend data is used.')}</p>${C.plats.map(box).join('')}${C.askThumb ? thumbAsk(C) : ''}${dcPick(C)}
     <div class="card col"><div class="b sm">Teach Studio (saved for every next post)</div><div class="row"><input id="cp-l" placeholder="e.g. Always add my Instagram handle at the end"><button class="ib" data-act="cplesson" aria-label="Save">${ic('plus', 20)}</button></div>${S.lessons.filter((l) => l.tag === 'studio').map((l) => `<div class="row"><span class="grow sm">${esc(l.text)}</span><button class="ib" data-act="dell" data-id="${l.id}" aria-label="Forget">${ic('x', 16)}</button></div>`).join('')}</div>
-    <div class="row"><button class="btn grow" data-act="cpredraft" ${busy ? 'disabled' : ''}>Rewrite</button><button class="btn p grow" data-act="cppub" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : n ? `Publish to ${n} platform${n > 1 ? 's' : ''}` : 'Save'}</button></div></div>`];
+    ${capCard(C)}<div class="row"><button class="btn grow" data-act="cpredraft" ${busy ? 'disabled' : ''}>Rewrite</button><button class="btn p grow" data-act="cppub" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : n ? `Publish to ${n} platform${n > 1 ? 's' : ''}` : 'Save'}</button></div></div>`];
   }
   const kinds = mediaKinds(C), n = C.files.length;
   const failed = C.files.filter((f) => f.status === 'err').length, left = C.files.filter((f) => f.status !== 'ok' && f.status !== 'err').length;
@@ -1300,6 +1300,7 @@ function createPage() {
   <button class="btn wh w big" data-act="cpwrite" ${busy ? 'disabled' : ''}>${busy && C.busyBtn === 'wai' ? esc(busy) : C.wai ? 'Regenerate' : 'Write with AI'}</button>
   <div class="card col"><div class="b">Post on</div><div class="chips">${STUDIO_PL.map(chip).join('')}</div><p class="mu xs">Connected platforms that can take these photos or videos are picked for you. A platform that cannot is shown with the reason. You can change the picks.</p></div>
   ${thumbWanted(C) ? thumbCard(C) : ''}
+  ${capCard(C)}
   <button class="btn p w big" data-act="cpdraft" ${busy ? 'disabled' : ''}>${busy && C.busyBtn === 'cap' ? esc(busy) : 'Write captions with AI'}</button>${C.ready ? '<button class="btn p w big" data-act="cpshow">Captions generated, tap to view</button>' : ''}</div>`];
 }
 
@@ -1360,7 +1361,7 @@ function push(p, a) {
   S.stack.push({ p, a }); closeDrawer(); renderStack();
   if (p === 'client') loadMsgs(a).then(() => { if (S.stack.at(-1)?.a === a) renderStack(); });
   if (p === 'inbox') markRead();
-  if (['access', 'portfolio', 'blocklist', 'studiosettings'].includes(p)) loadPageData(p).then(() => { if (S.stack.at(-1)?.p === p) renderStack(); }).catch((e) => toast(needsBackend(e)));
+  if (['access', 'portfolio', 'blocklist', 'studiosettings', 'create'].includes(p)) loadPageData(p).then(() => { if (S.stack.at(-1)?.p === p) renderStack(); }).catch((e) => toast(needsBackend(e)));
   if (p === 'admin') fn('admin_users').then((r) => { S.users = r.users || []; }).catch((e) => { S.users = []; toast(e.message); }).then(() => { if (S.stack.at(-1)?.p === 'admin') renderStack(); });
   if (p === 'profile' && !S.prof) Auth.me().then((u) => { S.prof = { providers: u?.app_metadata?.providers || (u?.identities || []).map((i) => i.provider) || [], hasPw: !!u?.user_metadata?.has_password }; if (S.stack.at(-1)?.p === 'profile') renderStack(); });
 }
@@ -1753,7 +1754,7 @@ async function pollChat() {
 
 /* ---------- studio: create post ---------- */
 const MAX_FILES = 10, MAX_BYTES = 50 * 1024 * 1024;
-function cpReset() { S.cp = { files: [], note: '', plats: [], auto: [], off: [], post: null, drafts: {}, results: {}, step: 'pick', busy: '', thumbs: null, thumbBusy: '', askThumb: false, thumbAsked: false, pr: {}, rend: {}, prevPl: '', regen: '' }; autoPick(S.cp); }
+function cpReset() { S.cp = { files: [], note: '', plats: [], auto: [], off: [], post: null, drafts: {}, results: {}, step: 'pick', busy: '', thumbs: null, thumbBusy: '', askThumb: false, thumbAsked: false, pr: {}, rend: {}, prevPl: '', regen: '', caps: null }; autoPick(S.cp); }
 /* Photos are prepared one at a time (a short queue), then exported and uploaded three at a time. A picture shows at once from the original file. */
 // Shapes each platform takes. The platform decides the shape; the first photo does not. "orig" = the original shape, nothing cropped.
 const PLAT_RATIOS = { instagram: ['4:5', '1:1', '1.91:1'], facebook: ['orig', '4:5', '1:1', '16:9'], threads: ['1:1', '4:5', '9:16'], x: ['16:9', '1:1', 'orig'], youtube: ['16:9'], telegram: ['orig'], discord: ['orig'], whatsapp: ['orig'] };
@@ -1954,13 +1955,13 @@ A.cpprev = (d) => { S.cp.prevPl = d.p; renderStack(); };
 // Writes a new caption, or a new YouTube title, for one platform. The member's current text is passed so the new one is different.
 A.cpregen = async (d) => {
   const C = S.cp; if (C.regen) return;
-  const p = d.p, f = d.f, dr = (C.drafts[p] = C.drafts[p] || {});
+  const p = d.p, f = d.f; C.drafts = C.drafts || {}; const dr = (C.drafts[p] = C.drafts[p] || {});
   const cur = f === 'title' ? dr.title || '' : dr.caption || '';
   C.regen = `${p}:${f}`; renderStack();
   try {
     const rk = `${p}:${f}`; C.rounds = C.rounds || {}; C.rounds[rk] = (C.rounds[rk] || 1) + 1;
     const seen0 = C.wai && C.wai.key === waiKey(C) && C.wai.summary ? [C.note || '', `What the photos or video show: ${C.wai.summary}`].filter(Boolean).join('\n').slice(0, 1000) : (C.note || '');
-    const r = await fn('regenerate_caption', { post_id: C.post?.id || '', note: seen0, platform: p, field: f, current: cur, has_media: C.files.length > 0, has_video: C.files.some((x) => x.kind === 'video'), round: C.rounds[rk] });
+    const r = await fn('regenerate_caption', { post_id: C.post?.id || '', note: seen0, platform: p, field: f, current: cur, has_media: C.files.length > 0, has_video: C.files.some((x) => x.kind === 'video'), round: C.rounds[rk], caps: capsOf(C) });
     if (f === 'title') dr.title = r.text; else dr.caption = r.text;
     toast('New text ready. Check it, then publish.');
   } catch (e) { toast(needsBackend(e)); }
@@ -1976,7 +1977,7 @@ async function uploadFile(f) {
 }
 const capOf = (post, p) => capText((post?.drafts || {})[p] || {});
 // Coming back to Create keeps an unfinished post (media, platforms, captions, crops). A finished or missing one starts clean.
-A.create = () => { if (S.owner && (!S.cp || S.cp.step === 'done')) cpReset(); push('create'); };
+A.create = () => { if (S.owner && (!S.cp || !S.cp.drafts || !S.cp.results || S.cp.step === 'done')) cpReset(); push('create'); };
 A.cppick = () => $('#cp-f')?.click();
 /* Photo and video picks: preview first, nothing is uploaded until the member presses Upload. */
 const canvasBlob = (c, type, q) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('encode'))), type, q));
@@ -2119,7 +2120,7 @@ A.cpdraft = async () => {
     for (const p of plats) {
       C.busy = `Writing caption for ${PL[p] || p}…`; renderStack(); cpBusyText(C.busy);
       try {
-        const r = await fn('studio_draft', { post_id: C.post.id, only: p, has_thumb: !!C.thumbs });
+        const r = await fn('studio_draft', { post_id: C.post.id, only: p, has_thumb: !!C.thumbs, caps: capsOf(C) });
         C.drafts = { ...(C.drafts || {}), ...(r.drafts || {}) }; C.noteAi = r.note;
       } catch (e) { failed.push(PL[p] || p); }
     }
@@ -2488,7 +2489,7 @@ async function loadPageData(p) {
   if (p === 'access' && S.owner) { const r = await fn('admin_users'); S.users = r.users || []; }
   if (p === 'portfolio') { const pf = await db('portfolio_items?select=*&order=created_at.asc').catch(() => null); if (pf) S.portfolio = pf; }
   if (p === 'blocklist') { const bl = await db('blocklist?select=*&order=created_at.asc').catch(() => null); if (bl) S.blist = bl; }
-  if (p === 'studiosettings' && S.owner) { S.ss = await fn('studio_settings_get').catch(() => ({ on: {}, socials: {}, links: [], dm: false, dm_keyword: 'EDIT' })); }
+  if ((p === 'studiosettings' || p === 'create') && S.owner) { S.ss = await fn('studio_settings_get').catch(() => ({ on: {}, socials: {}, links: [], dm: false })); }
 }
 
 function pfPage() {
@@ -2540,35 +2541,41 @@ function extraPage(pg) {
 }
 
 /* ---------- Studio settings (owner only) ---------- */
-const SS_ITEMS = [['website', 'Website'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['threads', 'Threads'], ['gmail', 'Gmail'], ['whatsapp', 'WhatsApp'], ['other', 'Other link']];
+const CAP_KEYS = [['website', 'Website'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['threads', 'Threads'], ['gmail', 'Gmail contact'], ['whatsapp', 'WhatsApp'], ['other', 'Other link'], ['dm', 'DM line']];
 const SS_SOC = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['threads', 'Threads']];
+// The saved Studio default pre-fills every post. A post keeps its own switches (S.cp.caps) and never changes the default.
+const capOn = (s, k) => (k === 'dm' ? !!s.dm : !!(s.on || {})[k]);
+function capDefaults() { const s = S.ss || {}; return Object.fromEntries(CAP_KEYS.map(([k]) => [k, capOn(s, k)])); }
+function capsOf(C) { return C.caps || capDefaults(); }
+function capCard(C) {
+  const caps = capsOf(C);
+  return `<div class="card col"><div class="b">Caption settings for this post</div><p class="mu xs">Starts with your Studio default. A switch you change here is for this post only.</p><div class="chips">${CAP_KEYS.map(([k, l]) => `<button class="chip ${caps[k] ? 'sel' : ''}" data-act="cpcap" data-k="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+}
+A.cpcap = (d) => { const C = S.cp; C.note = $('#cp-n')?.value ?? C.note; C.caps = { ...capsOf(C) }; C.caps[d.k] = !C.caps[d.k]; renderStack(); };
 function ssPage() {
   const s = S.ss; if (!s || !Object.keys(s).length) return ['Studio settings', '<div class="col"><p class="mu sm">Loading…</p></div>'];
-  const on = s.on || {}, so = s.socials || {};
+  const so = s.socials || {};
   return ['Studio settings', `<div class="col">
-  <div class="card col"><div class="b">Caption settings</div><p class="mu xs">Tap what you want at the end of your captions. Only the ones you pick are added. YouTube gets your follow list. Instagram gets the DM line, not the follow list.</p>
-  <div class="chips">${SS_ITEMS.map(([k, l]) => `<button class="chip ${on[k] ? 'sel' : ''}" data-act="sston" data-v="${k}">${l}</button>`).join('')}</div></div>
+  <div class="card col"><div class="b">Default for every post</div><p class="mu xs">Switch on what should go on every post. Each new post starts with these. On the captions screen you can change a switch for one post only; that does not change this default.</p>
+  <div class="chips">${CAP_KEYS.map(([k, l]) => `<button class="chip ${capOn(s, k) ? 'sel' : ''}" data-act="sston" data-v="${k}">${esc(l)}</button>`).join('')}</div>
+  <p class="mu xs">DM line: NEXA writes it from the post, only on Instagram and Facebook. Gmail contact: on the other platforms the caption says "contact Jangid Cuts on" your email.</p></div>
   <div class="card col"><div class="b">Your details</div>
   <div class="fld"><label>Website</label><input id="ss-w" type="url" value="${esc(s.website || '')}" autocapitalize="none" placeholder="https://your-site.com"></div>
-  <div class="fld"><label>Contact email</label><input id="ss-e" type="email" value="${esc(s.email || '')}" autocapitalize="none"></div>
+  <div class="fld"><label>Contact email (Gmail)</label><input id="ss-e" type="email" value="${esc(s.email || '')}" autocapitalize="none"></div>
   <div class="fld"><label>WhatsApp number (with country code)</label><input id="ss-wa" value="${esc(s.whatsapp || '')}" placeholder="+91..."></div>
   <div class="fld"><label>Other link</label><input id="ss-o" value="${esc((s.links || [])[0] || '')}" autocapitalize="none"></div>
   ${SS_SOC.map(([k, l]) => `<div class="fld"><label>${l} link</label><input id="ss-s-${k}" value="${esc(so[k] || '')}" autocapitalize="none"></div>`).join('')}</div>
-  <div class="card col"><div class="b">Instagram and Facebook DM</div><p class="mu xs">When on, captions ask people to send a word by DM to get the edit quote.</p>
-  <div class="chips"><button class="chip ${s.dm ? 'sel' : ''}" data-act="ssdm">${s.dm ? 'DM line on' : 'DM line off'}</button></div>
-  <div class="fld"><label>DM word</label><input id="ss-kw" value="${esc(s.dm_keyword || 'EDIT')}" maxlength="20"></div></div>
   <button class="btn p w big" data-act="ssave">Save Studio settings</button></div>`];
 }
 // Keeps what was typed before a toggle re-draws the page.
 function ssRead() {
   const s = S.ss; if (!s || !Object.keys(s).length || !$('#ss-w')) return s;
   s.website = $('#ss-w').value.trim(); s.email = $('#ss-e').value.trim(); s.whatsapp = $('#ss-wa').value.trim();
-  s.links = [$('#ss-o').value.trim()].filter(Boolean); s.dm_keyword = $('#ss-kw').value.trim() || 'EDIT';
+  s.links = [$('#ss-o').value.trim()].filter(Boolean);
   s.socials = s.socials || {}; SS_SOC.forEach(([k]) => { s.socials[k] = $('#ss-s-' + k).value.trim(); });
   return s;
 }
-A.sston = (d) => { const s = ssRead(); if (!s) return; s.on = s.on || {}; s.on[d.v] = !s.on[d.v]; renderStack(); };
-A.ssdm = () => { const s = ssRead(); if (!s) return; s.dm = !s.dm; renderStack(); };
+A.sston = (d) => { const s = ssRead(); if (!s) return; if (d.v === 'dm') s.dm = !s.dm; else { s.on = s.on || {}; s.on[d.v] = !s.on[d.v]; } renderStack(); };
 A.ssave = async () => {
   const s = ssRead(); if (!s) return;
   try { S.ss = await fn('studio_settings_save', { settings: s }); renderStack(); toast('Saved'); } catch (e) { toast(needsBackend(e)); }
