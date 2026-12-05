@@ -1199,7 +1199,7 @@ function thumbAsk(C) {
   const names = C.plats.filter((p) => THUMB_PL.includes(p)).map((p) => PL[p]).join(' and ');
   return `<div class="card col thumb-ask" role="alert"><div class="b">Add a thumbnail for ${esc(names)}?</div><p class="mu xs">A picture of your choice shows as the video's thumbnail. Without one, the platform picks a frame. You can also post without it.</p><div class="row"><button class="btn p grow" data-act="cpthumbask" ${C.thumbBusy ? 'disabled' : ''}>Add</button><button class="btn grow" data-act="cpthumbskip" ${C.busy ? 'disabled' : ''}>Skip, post without</button></div><input type="file" id="cp-th" accept="*/*" class="sr-only" data-act="cpthumbfile"></div>`;
 }
-function cpStatusText(it) { return it.status === 'proc' ? 'Getting ready…' : it.status === 'wait' || it.status === 'busy' ? 'Uploading…' : ''; }
+function cpStatusText(it) { return it.status === 'proc' ? 'Getting ready…' : it.status === 'wait' || it.status === 'busy' ? (it.pct ? `Uploading ${it.pct}%` : 'Uploading…') : ''; }
 // Tiles of the picked files. Numbers only: no file is labelled as the cover. Each tile can be removed, adjusted (photos) or retried.
 function cpTiles(C) {
   return C.files.map((it, i) => {
@@ -1314,7 +1314,7 @@ function createPage() {
     const auto = sel && (C.auto || []).includes(p) ? ' · Auto-picked' : '';
     return `<button class="chip big ${off ? '' : 'gon'} ${sel ? 'sel' : ''}" data-act="cpplat" data-p="${p}" ${off ? 'disabled' : ''}>${PL[p]}${nt}${auto}</button>`;
   };
-  return ['Create Post', `<div class="col cp-col"><div class="card col"><div class="b">Photos or video</div>${n ? `<div class="thumbs cp-tiles">${cpTiles(C)}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}${note ? `<p class="mu xs" role="status">${esc(note)}</p>` : ''}${C.pickNote ? `<p class="b xs" role="alert">${esc(C.pickNote)}</p>` : ''}<button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
+  return ['Create Post', `<div class="col cp-col"><div class="card col"><div class="b">Photos or video</div>${n ? `<div class="thumbs cp-tiles">${cpTiles(C)}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files. Photos up to 50 MB, videos up to 4 GB.</p>'}${note ? `<p class="mu xs" role="status">${esc(note)}</p>` : ''}${C.pickNote ? `<p class="b xs" role="alert">${esc(C.pickNote)}</p>` : ''}<button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
   ${n > 1 ? cpOrderCard(C) : ''}
   <div class="card col"><div class="b">Preview</div>${cpPreview(C)}</div>
   <div class="card col"><div class="b">What is this post about?</div><textarea id="cp-n" data-act="cpnote" placeholder="Type in any words, Hinglish is fine. Leave it empty and the AI fills it from your photo or video.">${esc(C.note)}</textarea></div>
@@ -1774,7 +1774,7 @@ async function pollChat() {
 }
 
 /* ---------- studio: create post ---------- */
-const MAX_FILES = 10, MAX_BYTES = 50 * 1024 * 1024;
+const MAX_FILES = 10, MAX_BYTES = 50 * 1024 * 1024, MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024; // photos 50 MB; videos up to 4 GB (long videos go up in parts with a % line)
 function cpReset() { S.cp = { files: [], note: '', plats: [], auto: [], off: [], post: null, drafts: {}, results: {}, step: 'pick', busy: '', thumbs: null, thumbBusy: '', askThumb: false, thumbAsked: false, pr: {}, rend: {}, prevPl: '', regen: '', caps: null }; autoPick(S.cp); }
 /* Photos are prepared one at a time (a short queue), then exported and uploaded three at a time. A picture shows at once from the original file. */
 // Shapes each platform takes. The platform decides the shape; the first photo does not. "orig" = the original shape, nothing cropped.
@@ -1812,9 +1812,9 @@ async function cpRun(it) {
     if (!S.cp.files.includes(it)) return;
     try {
       const file = it.kind === 'video' ? it.src : new File([it.src], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
-      const media = await uploadFile({ file, type: file.type });
+      const media = await uploadFile({ file, type: file.type, it });
       if (!S.cp.files.includes(it)) return;
-      it.media = it.kind === 'video' ? { ...media, w: it.w || 0, h: it.h || 0, dur: it.dur || 0 } : media; it.status = 'ok'; it.err = ''; return;
+      it.media = it.kind === 'video' ? { ...media, w: it.w || 0, h: it.h || 0, dur: it.dur || 0 } : media; it.status = 'ok'; it.err = ''; it.pct = 0; it.tus = null; return;
     } catch (e) {
       // A stalled upload (no answer within its time limit) is not sent again: it stops here and the owner taps Retry.
       if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) { why = 'The upload took too long. Check your connection, then tap Retry.'; break; }
@@ -1890,7 +1890,8 @@ A.cpfiles = async (d, el) => {
       if (C.files.length >= MAX_FILES) { C.pickNote = 'Up to 10 files per post. Remove one to add another.'; toast('Up to 10 files per post'); break; }
       const type = pickedType(f0);
       if (!/^(image|video)\//.test(type)) { C.pickNote = `${f0.name} is not a photo or video. Use a JPEG, PNG or video file.`; toast(C.pickNote); continue; }
-      if (f0.size > MAX_BYTES) { C.pickNote = `${f0.name} is larger than 50 MB. Pick a shorter or smaller video.`; toast(C.pickNote); continue; }
+      const isVid = type.startsWith('video/');
+      if (f0.size > (isVid ? MAX_VIDEO_BYTES : MAX_BYTES)) { C.pickNote = isVid ? `${f0.name} is larger than 4 GB. Pick a shorter or smaller video.` : `${f0.name} is larger than 50 MB. Pick a smaller photo.`; toast(C.pickNote); continue; }
       const f = type === f0.type ? f0 : new File([f0], f0.name, { type });
       const it = { id: Math.random().toString(36).slice(2), kind: type.startsWith('video/') ? 'video' : 'image', type, url: URL.createObjectURL(f), view: '', status: 'proc', err: '', media: null, crop: {}, src: null, w: 0, h: 0, dur: 0, orig: null };
       C.files.push(it);
@@ -2020,8 +2021,51 @@ A.cpregen = async (d) => {
   } catch (e) { toast(needsBackend(e)); }
   C.regen = ''; renderStack();
 };
+// Videos go up in parts (resumable): a part that fails is sent again from the last saved point, so a long video is not started over. Photos go up in one piece.
+const TUS_PART = 6 * 1024 * 1024;
+// Shows the percent of a video upload on its tile. Redraws at most about once a second.
+function cpPct(it, p) { if (it.pct === p) return; it.pct = p; const now = Date.now(); if (!it.tk || now - it.tk > 900 || p >= 100) { it.tk = now; renderStack(); } }
+function tusXhr(method, url, headers, body, onLoad) {
+  return new Promise((ok, bad) => {
+    const x = new XMLHttpRequest(); x.open(method, url, true); x.timeout = 180000;
+    for (const k in headers) x.setRequestHeader(k, headers[k]);
+    if (onLoad && x.upload) x.upload.onprogress = (e) => onLoad(e.loaded);
+    x.onload = () => (x.status >= 200 && x.status < 300 ? ok(x) : bad(new Error('Upload failed. Try a smaller file.')));
+    x.onerror = () => bad(new Error('Upload failed. Try a smaller file.'));
+    x.ontimeout = () => bad(new Error('Upload failed. Try a smaller file.'));
+    x.send(body || null);
+  });
+}
+// Resumable upload of a video. The place reached is kept on the picked item, so a retry asks the storage and goes on from there.
+async function tusUpload(f, tok) {
+  const it = f.it, size = f.file.size, H = { Authorization: 'Bearer ' + tok, apikey: CFG.KEY, 'Tus-Resumable': '1.0.0' };
+  if (!it.tus) {
+    const name = f.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
+    const path = `${S.uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${name}`;
+    const b64 = (s) => btoa(unescape(encodeURIComponent(s)));
+    const meta = [['bucketName', 'studio'], ['objectName', path], ['contentType', f.file.type || 'video/mp4'], ['cacheControl', '3600']].map(([k, v]) => `${k} ${b64(v)}`).join(',');
+    const r = await fetch(`${CFG.URL}/storage/v1/upload/resumable`, { method: 'POST', headers: { ...H, 'Upload-Length': String(size), 'Upload-Metadata': meta, 'x-upsert': 'false' }, signal: AbortSignal.timeout(60000) });
+    const loc = r.headers.get('Location');
+    if (!r.ok || !loc) throw new Error('Upload failed. Try a smaller file.');
+    it.tus = { path, url: new URL(loc, CFG.URL).href, offset: 0 };
+  }
+  const T = it.tus;
+  // Asks the storage how much it has, so a retry goes on from the right place.
+  const hv = (await tusXhr('HEAD', T.url, H, null)).getResponseHeader('Upload-Offset');
+  T.offset = hv === null ? T.offset || 0 : Number(hv);
+  cpPct(it, Math.floor((100 * T.offset) / size));
+  while (T.offset < size) {
+    const base = T.offset, part = f.file.slice(base, Math.min(base + TUS_PART, size));
+    const x = await tusXhr('PATCH', T.url, { ...H, 'Upload-Offset': String(base), 'Content-Type': 'application/offset+octet-stream' }, part, (n) => cpPct(it, Math.floor((100 * (base + n)) / size)));
+    const next = Number(x.getResponseHeader('Upload-Offset'));
+    T.offset = next > base ? next : base + part.size;
+    cpPct(it, Math.floor((100 * T.offset) / size));
+  }
+  return { path: T.path, url: `${CFG.URL}/storage/v1/object/public/studio/${T.path}`, type: 'video', mime: f.file.type, size };
+}
 async function uploadFile(f) {
   const tok = await Auth.token();
+  if (f.file.type.startsWith('video/')) return tusUpload(f, tok);
   const name = f.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
   const path = `${S.uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${name}`;
   const r = await fetch(`${CFG.URL}/storage/v1/object/studio/${path}`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, apikey: CFG.KEY, 'Content-Type': f.file.type, 'x-upsert': 'false' }, body: f.file, signal: AbortSignal.timeout(300000) });
@@ -2424,13 +2468,19 @@ A.cppub = async () => {
   for (const row of C.pub.rows) {
     const p = row.p; row.state = 'busy'; pubOv(C, 'wait');
     try {
-      const r = await fn('studio_publish', { post_id: C.post.id, only: p, drafts: C.drafts, discord_channels: dc, thumbs: thumbs[p] ? { [p]: thumbs[p] } : {}, platform_media: platform_media[p] ? { [p]: platform_media[p] } : {}, topic: C.note || '' });
-      const res = (r.results || {})[p] || { status: 'error', error: 'No answer for this platform. Tap Publish again.' };
-      C.results = { ...(C.results || {}), [p]: res };
+      // A long video goes up to YouTube in steps: each answer says "uploading" with the percent done, and the app asks again until the video is up.
+      let res = null, going = 0;
+      do {
+        const r = await fn('studio_publish', { post_id: C.post.id, only: p, drafts: C.drafts, discord_channels: dc, thumbs: thumbs[p] ? { [p]: thumbs[p] } : {}, platform_media: platform_media[p] ? { [p]: platform_media[p] } : {}, topic: C.note || '' });
+        res = (r.results || {})[p] || { status: 'error', error: 'No answer for this platform. Tap Publish again.' };
+        C.results = { ...(C.results || {}), [p]: res };
+        if (res.status === 'uploading') { row.state = 'busy'; row.pct = res.progress || 0; pubOv(C, 'wait'); }
+      } while (res.status === 'uploading' && ++going < 400);
       row.url = res.url || '';
       row.note = res.note || '';
       if (res.status === 'posted') row.state = 'ok';
       else if (res.status === 'manual') row.state = 'manual';
+      else if (res.status === 'uploading') { row.state = 'unsure'; row.reason = 'The video is still going up. Tap Publish again to go on, so it is not sent twice.'; }
       else if (/may or may not/i.test(String(res.error || ''))) { row.state = 'unsure'; row.reason = res.error; }
       else { row.state = 'fail'; row.reason = res.error || res.reason || 'Not posted. Try again later.'; }
     } catch (e) {
@@ -2456,7 +2506,7 @@ function pubOv(C, mode, msg) {
       : r.state === 'unsure' ? '<span class="mu" aria-label="May or may not be posted">?</span>'
       : r.state === 'manual' ? '<span class="mu" aria-label="Copy and post it yourself">&#9679;</span>' : '<span class="mu">&middot;</span>';
     const sub = r.state === 'wait' ? 'Waiting'
-      : r.state === 'busy' ? 'Publishing…'
+      : r.state === 'busy' ? (r.pct ? `Uploading ${r.pct}%` : 'Publishing…')
       : r.state === 'ok' ? `Posted${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}${r.note ? `<br>${esc(r.note)}` : ''}`
       : r.state === 'manual' ? 'Copy and post it yourself'
       : esc(r.reason || 'Not posted. Try again later.');
