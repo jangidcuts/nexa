@@ -1179,12 +1179,12 @@ function capCount(p, d, hasMedia) {
 // The thumbnail card on the pick step (single video posts only). The picture is cropped from the middle.
 function thumbCard(C) {
   const T = C.thumbs, names = C.plats.filter((p) => THUMB_PL.includes(p)).map((p) => PL[p]).join(', ');
-  return `<div class="card col"><div class="b">Thumbnail (optional)</div><p class="mu xs">For ${esc(names)}. Cropped from the middle of your picture: 16:9 for YouTube and Facebook, 9:16 for the Instagram cover. Without one, the post still goes out.</p>${T ? `<img src="${esc(T.wide.url)}" alt="Thumbnail preview" style="width:100%;max-width:320px;border-radius:12px"><div class="row"><button class="btn sm" data-act="cpthumbpick" ${C.thumbBusy ? 'disabled' : ''}>Change</button><button class="btn sm" data-act="cpthumbrm">Remove</button></div>` : `<div class="row"><button class="btn sm" data-act="cpthumbpick" ${C.thumbBusy ? 'disabled' : ''}>${ic('upload', 16)} ${C.thumbBusy ? esc(C.thumbBusy) : 'Add thumbnail'}</button></div>`}<input type="file" id="cp-th" accept="image/*" class="sr-only" data-act="cpthumbfile"></div>`;
+  return `<div class="card col"><div class="b">Thumbnail (optional)</div><p class="mu xs">For ${esc(names)}. Cropped from the middle of your picture: 16:9 for YouTube and Facebook, 9:16 for the Instagram cover. Without one, the post still goes out.</p>${T ? `<img src="${esc(T.wide.url)}" alt="Thumbnail preview" style="width:100%;max-width:320px;border-radius:12px"><div class="row"><button class="btn sm" data-act="cpthumbpick" ${C.thumbBusy ? 'disabled' : ''}>Change</button><button class="btn sm" data-act="cpthumbrm">Remove</button></div>` : `<div class="row"><button class="btn sm" data-act="cpthumbpick" ${C.thumbBusy ? 'disabled' : ''}>${ic('upload', 16)} ${C.thumbBusy ? esc(C.thumbBusy) : 'Add thumbnail'}</button></div>`}<input type="file" id="cp-th" accept="*/*" class="sr-only" data-act="cpthumbfile"></div>`;
 }
 // The one-time question before publishing, when a thumbnail would help and none is set.
 function thumbAsk(C) {
   const names = C.plats.filter((p) => THUMB_PL.includes(p)).map((p) => PL[p]).join(' and ');
-  return `<div class="card col" role="alert"><div class="b">Add a thumbnail for ${esc(names)}?</div><p class="mu xs">A picture of your choice shows as the video's thumbnail. Without one, the platform picks a frame. You can also post without it.</p><div class="row"><button class="btn p grow" data-act="cpthumbask" ${C.thumbBusy ? 'disabled' : ''}>Add</button><button class="btn grow" data-act="cpthumbskip" ${C.busy ? 'disabled' : ''}>Skip, post without</button></div><input type="file" id="cp-th" accept="image/*" class="sr-only" data-act="cpthumbfile"></div>`;
+  return `<div class="card col" role="alert"><div class="b">Add a thumbnail for ${esc(names)}?</div><p class="mu xs">A picture of your choice shows as the video's thumbnail. Without one, the platform picks a frame. You can also post without it.</p><div class="row"><button class="btn p grow" data-act="cpthumbask" ${C.thumbBusy ? 'disabled' : ''}>Add</button><button class="btn grow" data-act="cpthumbskip" ${C.busy ? 'disabled' : ''}>Skip, post without</button></div><input type="file" id="cp-th" accept="*/*" class="sr-only" data-act="cpthumbfile"></div>`;
 }
 function cpStatusText(it) { return it.status === 'proc' ? 'Getting ready…' : it.status === 'wait' || it.status === 'busy' ? 'Uploading…' : ''; }
 // Tiles of the picked files. Numbers only: no file is labelled as the cover. Each tile can be removed, adjusted (photos) or retried.
@@ -1298,7 +1298,7 @@ function createPage() {
     const auto = sel && (C.auto || []).includes(p) ? ' · Auto-picked' : '';
     return `<button class="chip big ${off ? '' : 'gon'} ${sel ? 'sel' : ''}" data-act="cpplat" data-p="${p}" ${off ? 'disabled' : ''}>${PL[p]}${nt}${auto}</button>`;
   };
-  return ['Create Post', `<div class="col cp-col"><div class="card col"><div class="b">Photos or video</div>${n ? `<div class="thumbs cp-tiles">${cpTiles(C)}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}${note ? `<p class="mu xs" role="status">${esc(note)}</p>` : ''}<input type="file" id="cp-f" accept="image/*,video/*" multiple class="sr-only" data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
+  return ['Create Post', `<div class="col cp-col"><div class="card col"><div class="b">Photos or video</div>${n ? `<div class="thumbs cp-tiles">${cpTiles(C)}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}${note ? `<p class="mu xs" role="status">${esc(note)}</p>` : ''}<input type="file" id="cp-f" accept="*/*" multiple class="sr-only" data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
   ${n > 1 ? cpOrderCard(C) : ''}
   <div class="card col"><div class="b">Preview</div>${cpPreview(C)}</div>
   <div class="card col"><div class="b">What is this post about?</div><textarea id="cp-n" data-act="cpnote" placeholder="e.g. Before/after colour grade for a wedding film. Mention that bookings are open.">${esc(C.note)}</textarea></div>
@@ -1317,7 +1317,7 @@ function adminPage() {
   return ['Admin Panel', `<div class="col">
   <div class="card col"><div class="b">Users</div><p class="mu xs">Only these emails can sign in. Blocked users cannot use NEXA and their outreach stops.</p>${users}
   <div class="row" style="border-top:1px solid var(--bd);padding-top:10px"><input id="al-e" type="email" placeholder="Friend's email" autocapitalize="none"><button class="ib" data-act="adda" aria-label="Add">${ic('plus', 22)}</button></div><p class="mu xs">For Gmail connect, also add the friend as a Test user in Google Cloud while the Google app is in Testing.</p></div>
-  <div class="card col"><div class="b">AI button icon</div><div class="row"><img class="ico-prev" src="${esc(fabImg())}" alt=""><p class="mu xs grow">The round AI button every user sees. Square images look best.</p></div><input type="file" id="ic-f" accept="image/*" class="sr-only" data-act="icfile"><div class="row wrap"><button class="btn sm p" data-act="icpick">${ic('upload', 16)} Upload icon</button>${S.icon ? '<button class="btn sm" data-act="icreset">Use default robot</button>' : ''}</div></div>
+  <div class="card col"><div class="b">AI button icon</div><div class="row"><img class="ico-prev" src="${esc(fabImg())}" alt=""><p class="mu xs grow">The round AI button every user sees. Square images look best.</p></div><input type="file" id="ic-f" accept="*/*" class="sr-only" data-act="icfile"><div class="row wrap"><button class="btn sm p" data-act="icpick">${ic('upload', 16)} Upload icon</button>${S.icon ? '<button class="btn sm" data-act="icreset">Use default robot</button>' : ''}</div></div>
   <div class="card col"><div class="b">Pages</div><p class="mu xs">Edit the pages shown in the app. Changes go live immediately.</p>${legalPages().map((l) => `<div class="row tap" style="padding:8px 0;border-top:1px solid var(--bd);cursor:pointer" data-act="push" data-p="adminedit" data-a="${esc(l.slug)}"><span class="grow"><span class="b sm">${esc(l.title)}</span><br><span class="mu xs">/${esc(l.slug)} · ${l.updated_at ? 'updated ' + ago(l.updated_at) : 'default text'}</span></span>${ic('chev', 18)}</div>`).join('')}<button class="btn sm" data-act="newpage" style="align-self:flex-start">${ic('plus', 16)} Add page</button></div></div>`];
 }
 function pageHtml(pg) {
@@ -1723,7 +1723,7 @@ A.attach = () => {
   if (attachOff()) return;
   let f = $('#cat-f');
   if (!f) {
-    f = document.createElement('input'); f.type = 'file'; f.id = 'cat-f'; f.accept = 'image/*'; f.multiple = true; f.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px;top:0';
+    f = document.createElement('input'); f.type = 'file'; f.id = 'cat-f'; f.accept = '*/*'; f.multiple = true; f.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px;top:0';
     f.addEventListener('change', () => { const picked = [...f.files]; f.value = ''; if (picked.length) addPics(picked); });
     document.body.appendChild(f);
   }
