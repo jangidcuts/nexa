@@ -1304,7 +1304,7 @@ function createPage() {
   return ['Create Post', `<div class="col cp-col"><div class="card col"><div class="b">Photos or video</div>${n ? `<div class="thumbs cp-tiles">${cpTiles(C)}</div>` : '<p class="mu sm">Nothing added yet. Up to 10 files, 50 MB each.</p>'}${note ? `<p class="mu xs" role="status">${esc(note)}</p>` : ''}<input type="file" id="cp-f" accept="*/*" multiple class="sr-only" data-act="cpfiles"><button class="btn" data-act="cppick" ${busy ? 'disabled' : ''}>${ic('upload', 18)} Add photos or video</button></div>
   ${n > 1 ? cpOrderCard(C) : ''}
   <div class="card col"><div class="b">Preview</div>${cpPreview(C)}</div>
-  <div class="card col"><div class="b">What is this post about?</div><textarea id="cp-n" data-act="cpnote" placeholder="e.g. Before/after colour grade for a wedding film. Mention that bookings are open.">${esc(C.note)}</textarea></div>
+  <div class="card col"><div class="b">What is this post about?</div><textarea id="cp-n" data-act="cpnote" placeholder="Type in any words, Hinglish is fine. Leave it empty and the AI fills it from your photo or video.">${esc(C.note)}</textarea></div>
   <button class="btn wh w big" data-act="cpwrite" ${busy ? 'disabled' : ''}>${busy && C.busyBtn === 'wai' ? esc(busy) : C.wai ? 'Regenerate' : 'Write with AI'}</button>
   <div class="card col"><div class="b">Post on</div><div class="chips">${STUDIO_PL.map(chip).join('')}</div><p class="mu xs">Connected platforms that can take these photos or videos are picked for you. A platform that cannot is shown with the reason. You can change the picks.</p></div>
   ${thumbWanted(C) ? thumbCard(C) : ''}
@@ -2148,17 +2148,24 @@ async function runCpDraft(btn) {
   const C = S.cp; if (C.busy) return;
   C.note = ($('#cp-n')?.value ?? C.note ?? '').trim();
   if (!C.plats.length) return toast('Pick at least one platform');
-  if (!C.note) return toast('Write what this post is about first');
+  if (!C.note && !C.files.length) return toast('Add a photo or video, or write what the post is about');
   // Each platform is checked against the photos and videos: a platform that cannot take them stops the post with the reason.
   const kinds = mediaKinds(C), bad = C.plats.find((p) => capWhy(p, kinds));
   if (bad) return toast(`${PL[bad]} ${capWhy(bad, kinds)}`);
   C.busyBtn = btn; C.ready = false;
   // Waits for every photo and video to finish uploading. A failed one stops here with a message.
-  C.busy = C.files.some((f) => f.status !== 'ok') ? 'Uploading…' : (C.files.length ? 'Looking at the media…' : 'Writing captions…'); renderStack();
+  const hasVid = C.files.some((f) => f.kind === 'video');
+  C.busy = C.files.some((f) => f.status !== 'ok') ? 'Uploading…' : (C.files.length ? (hasVid ? 'Watching the video…' : 'Looking at the media…') : 'Writing captions…'); renderStack();
   try { await cpAllDone(); } catch (e) { C.busy = ''; C.busyBtn = ''; renderStack(); return toast(e.message); }
   const plats = [...C.plats], failed = [];
   try {
-    const wai = C.files.length ? await cpLook(C) : null;
+    let wai = null;
+    if (C.files.length) {
+      try { wai = await cpLook(C); } catch (e) { if (!C.note) throw e; /* the typed text is enough: captions go on without the picture look */ }
+    }
+    // The AI fills the box only when it is empty; a typed box is never overwritten.
+    if (!C.note && wai?.description) C.note = wai.description;
+    if (!C.note) { C.busy = ''; C.busyBtn = ''; renderStack(); return toast('Could not read the picture. Write what the post is about, then try again.'); }
     C.busy = 'Writing captions…'; renderStack();
     await cpSave(C);
     if (!C.post) throw new Error('The post could not be saved. Try again.');
@@ -2166,7 +2173,7 @@ async function runCpDraft(btn) {
     for (const p of plats) {
       C.busy = `Writing caption for ${PL[p] || p}…`; renderStack(); cpBusyText(C.busy);
       try {
-        const r = await fn('studio_draft', { post_id: C.post.id, only: p, has_thumb: !!C.thumbs, caps: capsOf(C), topic: wai?.topic || '', desc: wai?.summary || '' });
+        const r = await fn('studio_draft', { post_id: C.post.id, only: p, has_thumb: !!C.thumbs, caps: capsOf(C), topic: wai?.topic || '', desc: wai?.description || wai?.summary || '' });
         C.drafts = { ...(C.drafts || {}), ...(r.drafts || {}) }; C.noteAi = r.note;
       } catch (e) { failed.push(PL[p] || p); }
     }
@@ -2183,53 +2190,86 @@ A.cpredraft = () => A.cpdraft();
 // Button text updates in place so the page does not rebuild while a call is running.
 function cpBusyText(t) { const b = document.querySelector(`[data-act="${S.cp.busyBtn === 'wai' ? 'cpwrite' : 'cpdraft'}"]`); if (b) b.textContent = t; }
 const blobB64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('frame')); r.readAsDataURL(b); });
-// Up to three still frames: photos as they are, a video at about half a second. Sent only for writing text; nothing is stored.
-// The analysis cache key: the picked files (name, size, date). Same files, same analysis.
+// Still frames for the AI look: each photo once, each video at evenly spaced points over its whole length (saved videos included).
+// Up to FRAME_MAX frames in all, each at most FRAME_SIDE pixels. Sent only for writing text; nothing is stored.
+const FRAME_MAX = 10, FRAME_SIDE = 640;
+// How many frames each video gets: photos first (one each), the rest shared evenly by the videos (at least one each).
+function cpPlan(files) {
+  const vids = files.filter((f) => f.kind === 'video').length, photos = files.length - vids;
+  const photoN = Math.min(photos, Math.max(0, FRAME_MAX - vids));
+  const per = vids ? Math.max(1, Math.floor((FRAME_MAX - photoN) / vids)) : 0;
+  return { photoN, per };
+}
 const waiKey = (C) => C.files.map((f) => `${f.orig?.name}:${f.orig?.size}:${f.orig?.lastModified}`).join('|');
-// About six still frames in total: each photo once, each video at up to three points spread over its length. Plus each video's length.
-async function cpFrames(files, max = 6) {
-  const usable = files.filter((x) => x.src).slice(0, 10), out = [], lengths = [];
-  const per = Math.max(1, Math.min(3, Math.floor(max / Math.max(1, usable.length))));
-  for (const f of usable) {
-    if (out.length >= max) break;
-    const url = URL.createObjectURL(f.src);
-    try {
-      if (f.kind === 'video') {
-        const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
-        await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('frame')); });
-        const dur = Number.isFinite(v.duration) ? v.duration : 0;
-        lengths.push(`${Math.round(dur)} seconds`);
-        const times = dur > 0 ? (per === 1 ? [Math.min(0.5, dur / 2)] : Array.from({ length: per }, (_, i) => dur * (i + 0.5) / per)) : [0];
-        for (const t of times) {
-          if (out.length >= max) break;
-          if (t > 0) { v.currentTime = t; await new Promise((ok) => { v.onseeked = ok; }); }
-          out.push(await cpCanvas(v, v.videoWidth, v.videoHeight));
-        }
-      } else {
+// The file's bytes: the copy kept on the page, else the saved copy fetched again.
+async function cpBlobOf(f) {
+  if (f.src) return f.src;
+  const r = await fetch(f.url); if (!r.ok) throw new Error('frame');
+  return r.blob();
+}
+// Waits for a video's first frame (10 seconds at most) and for one seek (5 seconds at most).
+function cpLoaded(v) {
+  return new Promise((ok, no) => {
+    const t = setTimeout(() => no(new Error('frame')), 10000);
+    v.onloadeddata = () => { clearTimeout(t); ok(); }; v.onerror = () => { clearTimeout(t); no(new Error('frame')); };
+  });
+}
+function cpSeek(v, t) {
+  if (Math.abs(v.currentTime - t) < 0.05) return Promise.resolve();
+  return new Promise((ok, no) => {
+    const tm = setTimeout(() => no(new Error('frame')), 5000);
+    v.onseeked = () => { clearTimeout(tm); ok(); }; v.currentTime = t;
+  });
+}
+// Returns the frames, each video's length and how many planned frames could not be read or were not sent.
+async function cpFrames(files) {
+  const { photoN, per } = cpPlan(files), out = [], lengths = [];
+  let missed = 0, photoSeen = 0;
+  for (const f of files) {
+    if (f.kind !== 'video') {
+      if (photoSeen++ >= photoN || out.length >= FRAME_MAX) { missed++; continue; }
+      let url = '';
+      try {
+        url = URL.createObjectURL(await cpBlobOf(f));
         const im = new Image(); im.src = url; await im.decode();
         out.push(await cpCanvas(im, im.naturalWidth, im.naturalHeight));
+      } catch { missed++; } finally { if (url) URL.revokeObjectURL(url); }
+      continue;
+    }
+    let url = '';
+    try {
+      url = URL.createObjectURL(await cpBlobOf(f));
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+      await cpLoaded(v);
+      const dur = Number.isFinite(v.duration) ? v.duration : 0;
+      lengths.push(`${Math.round(dur)} seconds`);
+      const n = Math.min(per, FRAME_MAX - out.length);
+      for (let i = 0; i < n; i++) {
+        try {
+          const t = dur > 0 ? dur * (i + 0.5) / n : 0;
+          await cpSeek(v, t);
+          out.push(await cpCanvas(v, v.videoWidth, v.videoHeight));
+        } catch { missed++; }
       }
-    } finally { URL.revokeObjectURL(url); }
+    } catch { missed += per; } finally { if (url) URL.revokeObjectURL(url); }
   }
-  return { frames: out, lengths };
+  return { frames: out, lengths, missed };
 }
 async function cpCanvas(src, w, h) {
-  const k = Math.min(1, 768 / Math.max(w, h, 1)), c = document.createElement('canvas');
+  const k = Math.min(1, FRAME_SIDE / Math.max(w, h, 1)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-  return { mime: 'image/jpeg', data: await blobB64(await canvasBlob(c, 'image/jpeg', 0.8)) };
+  return { mime: 'image/jpeg', data: await blobB64(await canvasBlob(c, 'image/jpeg', 0.7)) };
 }
-// Looks at the media once per set of files (cached in C.wai). The result is the picture's topic and a short description of details and style.
+// Looks at the media once per set of files (cached in C.wai). topic = the picture's topic; description = what the post is about, details and style (fills the empty box).
 async function cpLook(C) {
   const key = waiKey(C);
   if (C.wai && C.wai.key === key) return C.wai;
-  const kinds = mediaKinds(C), { frames, lengths } = await cpFrames(C.files);
-  const a = await fn('studio_analyse', { frames, images: kinds.img, videos: kinds.vid, lengths: lengths.map((l, i) => `video ${i + 1}: ${l}`) });
-  C.wai = { key, summary: a.summary || '', topic: a.topic || '' };
+  const kinds = mediaKinds(C), { frames, lengths, missed } = await cpFrames(C.files);
+  const a = await fn('studio_analyse', { frames, images: kinds.img, videos: kinds.vid, lengths: lengths.map((l, i) => `video ${i + 1}: ${l}`), missed });
+  C.wai = { key, topic: a.topic || '', summary: a.summary || '', description: a.description || a.summary || '' };
   return C.wai;
 }
-// Write with AI (top button) and Write captions with AI (bottom button) do the same thing: the note is read as a brief,
-// the media is looked at (cached), and one caption is written per selected platform. The note itself is never changed.
 A.cpwrite = () => runCpDraft('wai');
 
 A.cpycap = (d) => { const p = S.posts.find((x) => x.id === d.id); copyText(capOf(p, d.p)); };
