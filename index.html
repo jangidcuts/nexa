@@ -488,16 +488,23 @@ const Auth = {
     if (at || e || location.hash) history.replaceState(null, '', location.pathname);
     return e ? e.replace(/\+/g, ' ') : null;
   },
+  // One refresh at a time: callers that ask during a refresh share its answer (a refresh token works only once).
+  refreshing: null,
   async token() {
     const s = this.get(); if (!s) return null;
     if (s.expires_at - Date.now() > 60000) return s.access_token;
-    try { const j = await this.call('token?grant_type=refresh_token', { refresh_token: s.refresh_token }); this.save(j); return j.access_token; }
-    catch (e) { this.set(null); location.reload(); return null; }
+    if (!this.refreshing) this.refreshing = this.refresh(s.refresh_token).finally(() => { this.refreshing = null; });
+    return this.refreshing;
+  },
+  // A lost connection or a server fault keeps the session (the caller shows its own message). Only a refused session (a 4xx answer) is cleared, and the page goes to the login.
+  async refresh(rt) {
+    try { const j = await this.call('token?grant_type=refresh_token', { refresh_token: rt }); this.save(j); return j.access_token; }
+    catch (e) { if (e instanceof TypeError || !(e.status >= 400 && e.status < 500)) throw e; this.set(null); location.reload(); return null; }
   },
   async call(path, body) {
     const r = await fetch(`${CFG.URL}/auth/v1/${path}`, { method: 'POST', headers: { apikey: CFG.KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(friendly(j.msg || j.error_description || j.message || 'Something went wrong'));
+    if (!r.ok) { const err = new Error(friendly(j.msg || j.error_description || j.message || 'Something went wrong')); err.status = r.status; throw err; }
     return j;
   },
   async putUser(token, body) { const r = await fetch(`${CFG.URL}/auth/v1/user`, { method: 'PUT', headers: { apikey: CFG.KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(friendly(j.msg || j.error_description || j.message || 'Could not update')); return j; },
@@ -1205,7 +1212,7 @@ function cpTiles(C) {
   return C.files.map((it, i) => {
     const st = it.status, spin = st === 'proc' || st === 'wait' || st === 'busy';
     const media = it.kind === 'video' ? `<video src="${it.url}" muted playsinline preload="metadata"></video><span class="vt">Video</span>` : `<img src="${it.view || it.url}" alt="">`;
-    return `<div class="th cp-tile ${st}">${media}${spin ? `<span class="cp-busy" aria-live="polite"><i class="cp-spin"></i>${cpStatusText(it)}</span>` : ''}${st === 'err' ? `<span class="cp-busy err">${esc(it.err || 'Not uploaded')}</span><button class="btn sm cp-retry" data-act="cpretry" data-i="${i}">Retry</button>` : ''}<span class="thn">${i + 1}</span>${it.kind === 'image' && it.src ? `<button class="cp-adj" data-act="cpadjust" data-i="${i}">Adjust</button>` : ''}<button class="rm" data-act="cprm" data-i="${i}" aria-label="Remove">${ic('x', 14)}</button></div>`;
+    return `<div class="th cp-tile ${st}" data-pid="${it.id}">${media}${spin ? `<span class="cp-busy" aria-live="polite"><i class="cp-spin"></i><span class="cp-txt">${cpStatusText(it)}</span></span>` : ''}${st === 'err' ? `<span class="cp-busy err">${esc(it.err || 'Not uploaded')}</span><button class="btn sm cp-retry" data-act="cpretry" data-i="${i}">Retry</button>` : ''}<span class="thn">${i + 1}</span>${it.kind === 'image' && it.src ? `<button class="cp-adj" data-act="cpadjust" data-i="${i}">Adjust</button>` : ''}<button class="rm" data-act="cprm" data-i="${i}" aria-label="Remove">${ic('x', 14)}</button></div>`;
   }).join('');
 }
 // Order of the photos and videos. Posts go out in this order.
@@ -2026,7 +2033,25 @@ A.cpregen = async (d) => {
 // Videos go up in parts (resumable): a part that fails is sent again from the last saved point, so a long video is not started over. Photos go up in one piece.
 const TUS_PART = 6 * 1024 * 1024;
 // Shows the percent of a video upload on its tile. Redraws at most about once a second.
-function cpPct(it, p) { if (it.pct === p) return; it.pct = p; const now = Date.now(); if (!it.tk || now - it.tk > 900 || p >= 100) { it.tk = now; renderStack(); } }
+// Only the percent text on the tile changes. The preview videos are not rebuilt on each tick (that churn is heavy on a phone).
+function cpPct(it, p) {
+  if (it.pct === p) return; it.pct = p;
+  const now = Date.now(); if (it.tk && now - it.tk <= 900 && p < 100) return; it.tk = now;
+  const el = document.querySelector(`.cp-tile[data-pid="${it.id}"] .cp-txt`);
+  if (el) el.textContent = cpStatusText(it);
+}
+// Remembers where a video upload got to (the link and the storage path, never the file), so after a reload the same video picked again goes on from there.
+const UPL_KEY = 'nexa.upl';
+const uplKey = (f) => [S.uid, f.file.name, f.file.size, f.file.lastModified].join('|');
+const uplGet = (f) => { try { return (JSON.parse(localStorage.getItem(UPL_KEY) || '{}'))[uplKey(f)] || null; } catch (e) { return null; } };
+function uplSet(f, v) {
+  try {
+    const m = JSON.parse(localStorage.getItem(UPL_KEY) || '{}'), k = uplKey(f);
+    delete m[k]; if (v) m[k] = v;
+    const keys = Object.keys(m); for (const old of keys.slice(0, Math.max(0, keys.length - 20))) delete m[old];
+    localStorage.setItem(UPL_KEY, JSON.stringify(m));
+  } catch (e) { /* storage full or closed: the upload still runs, it just cannot resume after a reload */ }
+}
 function tusXhr(method, url, headers, body, onLoad) {
   return new Promise((ok, bad) => {
     const x = new XMLHttpRequest(); x.open(method, url, true); x.timeout = 180000;
@@ -2042,6 +2067,11 @@ function tusXhr(method, url, headers, body, onLoad) {
 async function tusUpload(f, tok) {
   const it = f.it, size = f.file.size, H = { Authorization: 'Bearer ' + tok, apikey: CFG.KEY, 'Tus-Resumable': '1.0.0' };
   if (!it.tus) {
+    // A video picked again after a reload: go on from the saved upload if the storage still has it, otherwise start it again.
+    const saved = uplGet(f);
+    if (saved) { try { await tusXhr('HEAD', saved.url, H, null); it.tus = { path: saved.path, url: saved.url, offset: 0 }; } catch (e) { uplSet(f, null); } }
+  }
+  if (!it.tus) {
     const name = f.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
     const path = `${S.uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${name}`;
     const b64 = (s) => btoa(unescape(encodeURIComponent(s)));
@@ -2050,6 +2080,7 @@ async function tusUpload(f, tok) {
     const loc = r.headers.get('Location');
     if (!r.ok || !loc) throw new Error('Upload failed. Try a smaller file.');
     it.tus = { path, url: new URL(loc, CFG.URL).href, offset: 0 };
+    uplSet(f, { path, url: it.tus.url });
   }
   const T = it.tus;
   // Asks the storage how much it has, so a retry goes on from the right place.
@@ -2063,6 +2094,7 @@ async function tusUpload(f, tok) {
     T.offset = next > base ? next : base + part.size;
     cpPct(it, Math.floor((100 * T.offset) / size));
   }
+  uplSet(f, null);
   return { path: T.path, url: `${CFG.URL}/storage/v1/object/public/studio/${T.path}`, type: 'video', mime: f.file.type, size };
 }
 async function uploadFile(f) {
