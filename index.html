@@ -517,7 +517,7 @@ async function db(path, opt = {}, pub = false) {
 }
 async function fn(action, body = {}) {
   const t = await Auth.token();
-  const r = await fetch(`${CFG.URL}/functions/v1/${CFG.FN}`, { method: 'POST', headers: { apikey: CFG.KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...body }), signal: AbortSignal.timeout(action === 'chat' ? 100000 : 60000) });
+  const r = await fetch(`${CFG.URL}/functions/v1/${CFG.FN}`, { method: 'POST', headers: { apikey: CFG.KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...body }), signal: AbortSignal.timeout(action === 'chat' ? 100000 : action === 'studio_publish' ? 420000 : 60000) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error(j.error || 'Backend error ' + r.status);
   return j;
@@ -1794,6 +1794,7 @@ function cpExport(src, r, crop) {
 }
 // Uploads the original photo or video. Per-platform shapes are rendered at publish, so nothing is cropped here.
 async function cpRun(it) {
+  let why = 'Could not upload. Tap Retry.';
   for (let t = 0; t < CP_TRIES; t++) {
     if (!S.cp.files.includes(it)) return;
     try {
@@ -1801,9 +1802,13 @@ async function cpRun(it) {
       const media = await uploadFile({ file, type: file.type });
       if (!S.cp.files.includes(it)) return;
       it.media = it.kind === 'video' ? { ...media, w: it.w || 0, h: it.h || 0, dur: it.dur || 0 } : media; it.status = 'ok'; it.err = ''; return;
-    } catch (e) { await cpSleep(600 * (t + 1)); }
+    } catch (e) {
+      // A stalled upload (no answer within its time limit) is not sent again: it stops here and the owner taps Retry.
+      if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) { why = 'The upload took too long. Check your connection, then tap Retry.'; break; }
+      await cpSleep(600 * (t + 1));
+    }
   }
-  if (S.cp.files.includes(it)) { it.status = 'err'; it.err = 'Could not upload. Tap Retry.'; }
+  if (S.cp.files.includes(it)) { it.status = 'err'; it.err = why; }
 }
 function cpPump() {
   let started = false;
@@ -1982,7 +1987,7 @@ async function uploadFile(f) {
   const tok = await Auth.token();
   const name = f.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
   const path = `${S.uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${name}`;
-  const r = await fetch(`${CFG.URL}/storage/v1/object/studio/${path}`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, apikey: CFG.KEY, 'Content-Type': f.file.type, 'x-upsert': 'false' }, body: f.file });
+  const r = await fetch(`${CFG.URL}/storage/v1/object/studio/${path}`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, apikey: CFG.KEY, 'Content-Type': f.file.type, 'x-upsert': 'false' }, body: f.file, signal: AbortSignal.timeout(300000) });
   if (!r.ok) throw new Error('Upload failed. Try a smaller file.');
   return { path, url: `${CFG.URL}/storage/v1/object/public/studio/${path}`, type: f.type.startsWith('video/') ? 'video' : 'image', mime: f.type, size: f.file.size };
 }
@@ -2379,8 +2384,13 @@ A.cppub = async () => {
       row.note = res.note || '';
       if (res.status === 'posted') row.state = 'ok';
       else if (res.status === 'manual') row.state = 'manual';
+      else if (/may or may not/i.test(String(res.error || ''))) { row.state = 'unsure'; row.reason = res.error; }
       else { row.state = 'fail'; row.reason = res.error || res.reason || 'Not posted. Try again later.'; }
-    } catch (e) { row.state = 'fail'; row.reason = needsBackend(e); }
+    } catch (e) {
+      // The answer did not come back in time: the post may have gone up, so it is not shown as failed.
+      if (/timed out|timeout|aborted/i.test(`${e && e.name} ${e && e.message}`)) { row.state = 'unsure'; row.reason = 'The answer did not come back in time. The post may or may not have gone up. Check your profile before trying again, so it is not posted twice.'; }
+      else { row.state = 'fail'; row.reason = needsBackend(e); }
+    }
     pubOv(C, 'wait');
   }
   C.step = 'done';
@@ -2396,6 +2406,7 @@ function pubOv(C, mode, msg) {
     const mark = r.state === 'ok' ? '<span class="pub-ok" aria-label="Posted"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>'
       : r.state === 'fail' ? '<span class="pub-bad" aria-label="Not posted"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>'
       : r.state === 'busy' ? '<span class="wspin" role="img" aria-label="Publishing"></span>'
+      : r.state === 'unsure' ? '<span class="mu" aria-label="May or may not be posted">?</span>'
       : r.state === 'manual' ? '<span class="mu" aria-label="Copy and post it yourself">&#9679;</span>' : '<span class="mu">&middot;</span>';
     const sub = r.state === 'wait' ? 'Waiting'
       : r.state === 'busy' ? 'Publishing…'
