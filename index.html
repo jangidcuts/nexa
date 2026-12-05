@@ -1155,15 +1155,28 @@ const resLine = (p, r, post) => Array.isArray(r.channels) ? dcResLine(p, r) : `<
 function studioView() {
   if (!S.owner) return ownerLine();
   const thumb = (p) => { const m = (p.media || [])[0]; return m ? (m.type === 'image' ? `<img class="hthumb" src="${esc(m.url)}" alt="" loading="lazy">` : `<span class="hthumb">${ic('play', 20)}</span>`) : `<span class="hthumb">${ic('file', 20)}</span>`; };
-  const stl = { published: ['Published', 'ok'], partial: ['Partly published', 'warn'], failed: ['Failed', 'warn'], publishing: ['Publishing', ''], ready: ['Draft', 'demo'], draft: ['Draft', 'demo'] };
+  const stl = { published: ['Published', 'ok'], partial: ['Partly published', 'warn'], failed: ['Not published', 'warn'], publishing: ['Publishing', ''], ready: ['Draft', 'demo'], draft: ['Draft', 'demo'] };
+  // A post still marked Publishing with no step for 10 minutes was stopped (for example the browser was closed mid-run). It is shown as stopped, not spinning forever.
+  const PUB_STALE_MS = 10 * 60000, isStalePub = (p) => p.status === 'publishing' && Date.now() - new Date(p.published_at || p.created_at).getTime() > PUB_STALE_MS;
+  // One line per selected platform: the ones with a result first, then any selected platform with no result (never sent, or the run stopped before its answer).
+  const platRows = (p, res) => {
+    const out = Object.entries(res).map(([k, r]) => resLine(k, r, p));
+    const stale = isStalePub(p), running = p.status === 'publishing' && !stale;
+    for (const k of (p.platforms || [])) {
+      if (res[k]) continue;
+      out.push(running ? `<div class="res"><span class="pn">${PL[k] || k}</span><span class="grow mu">Waiting for this platform</span></div>`
+        : resLine(k, { status: 'error', error: stale ? 'No result came back: the publish stopped. Check your profile before trying again, so it is not posted twice.' : 'Not posted: no result came back for this platform. Check your profile before trying again.' }, p));
+    }
+    return out.join('');
+  };
   // Drafts that were never published expire 7 days after they were saved (the server removes them too).
   const DRAFT_MS = 7 * 86400000, isDraft = (p) => ['ready', 'draft'].includes(p.status);
   const shown = S.posts.filter((p) => !(isDraft(p) && Date.now() - new Date(p.created_at).getTime() > DRAFT_MS));
-  const hist = shown.map((p) => { const [t, c] = stl[p.status] || [p.status, '']; const res = p.results || {};
+  const hist = shown.map((p) => { const [t, c] = isStalePub(p) ? ['Publishing stopped, check your profiles', 'warn'] : (stl[p.status] || [p.status, '']); const res = p.results || {};
     const left = Math.max(1, Math.ceil((new Date(p.created_at).getTime() + DRAFT_MS - Date.now()) / 86400000));
     const expires = isDraft(p) ? `<span class="mu xs">expires in ${left} day${left === 1 ? '' : 's'}</span>` : '';
     return `<div class="card col"><div class="row" style="align-items:flex-start">${thumb(p)}<div class="grow"><div class="b sm">${esc((p.note || 'No note').slice(0, 80))}</div><div class="mu xs">${new Date(p.published_at || p.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${(p.platforms || []).map((x) => PL[x] || x).join(', ')}</div></div>${badge(t, c)}</div>
-    ${Object.keys(res).length ? `<div>${Object.entries(res).map(([k, r]) => resLine(k, r, p)).join('')}</div>` : ''}${isDraft(p) ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="cpcont" data-id="${p.id}">Continue this post</button><button class="btn sm" data-act="sdel" data-id="${p.id}">Delete draft</button>${expires}</div>` : ''}</div>`; }).join('');
+    ${!isDraft(p) && (Object.keys(res).length || (p.platforms || []).length) ? `<div>${platRows(p, res)}</div>` : ''}${isDraft(p) ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="cpcont" data-id="${p.id}">Continue this post</button><button class="btn sm" data-act="sdel" data-id="${p.id}">Delete draft</button>${expires}</div>` : ''}</div>`; }).join('');
   const chips = STUDIO_PL.map((p) => (p === 'whatsapp' ? badge(PL[p] + ' (manual)', 'demo') : isConn(p) ? badge(PL[p], 'gok') : badge(PL[p], 'goff'))).join('');
   return `<div><div class="card"><div class="studio-h">Jangid Cuts Studio</div><p class="mu sm" style="margin:4px 0 12px">Upload once. NEXA writes a different caption for every platform, you check it, then publish everywhere with one tap.</p><button class="btn p w big" data-act="create">${ic('plus', 20)} Create Post</button></div>
   ${sec('Connected for posting', '<button class="link" data-act="push" data-p="settings">Manage</button>')}<div class="card"><div class="plats">${chips}</div></div>
@@ -2421,8 +2434,15 @@ function pubOv(C, mode, msg) {
   else body = `<div class="b">Publishing did not finish</div><p class="sm">${esc(msg || 'Try again.')}</p><div class="row wrap"><button class="btn p" data-act="pubok">OK</button></div>`;
   ov.innerHTML = `<div class="pub-box">${body}</div>`;
 }
-A.pubok = () => document.getElementById('pub-ov')?.remove();
-A.pubback = () => { document.getElementById('pub-ov')?.remove(); A.pop(); };
+// Reloads the Studio history (the last 10 posts) and redraws it, so the final status shows as soon as the overlay closes.
+async function refreshStudioPosts() {
+  if (!S.owner) return;
+  try { const po = await db('studio_posts?select=*&order=created_at.desc&limit=10'); if (po) S.posts = po; } catch (e) { /* the list stays as it was */ }
+  // The history is the Studio tab when no page is open on top of it; otherwise redraw the open page.
+  if (S.stack.length) renderStack(); else render();
+}
+A.pubok = () => { document.getElementById('pub-ov')?.remove(); refreshStudioPosts(); };
+A.pubback = () => { document.getElementById('pub-ov')?.remove(); A.pop(); refreshStudioPosts(); };
 // The preview's caption and title follow the typed text, and the edit step's boxes follow the preview.
 function pvSync(p) {
   const d = S.cp.drafts[p] || {};
