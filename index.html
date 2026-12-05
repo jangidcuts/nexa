@@ -1211,7 +1211,7 @@ const PV_ICO = {
   share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
 };
 function pvIco(k, s = 22) { return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PV_ICO[k]}</svg>`; }
-function pvPl(C) { return STUDIO_PL.includes(C.prevPl) ? C.prevPl : (C.plats[0] || 'instagram'); }
+function pvPl(C) { return C.plats.includes(C.prevPl) ? C.prevPl : (C.plats[0] || 'instagram'); }
 function pvAsp(rat) { return rat === 'orig' ? '4 / 5' : RATIO_CSS[rat]; }
 const pvCapText = (d) => [d.caption || '', (d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' ')].filter(Boolean).join('\n\n');
 // One photo in a platform's shape. The photo is placed in a box of that shape, so the preview shows the same crop window that gets exported.
@@ -1262,8 +1262,10 @@ function pvMock(C, pl, rat, d) {
 }
 // Preview: one platform at a time, full width, shown the way the platform shows it. Its shape picker, its caption box with Regenerate, and its own media controls. Unsupported platforms are faded, with the reason.
 function cpPreview(C) {
+  // Only the platforms picked in "Post on" are shown here.
+  if (!C.plats.length) return '<p class="mu sm">Choose where to post below to see a preview.</p>';
   const kinds = mediaKinds(C), pl = pvPl(C), rat = pRatio(C, pl), why = capWhy(pl, kinds), d = (C.drafts || {})[pl] || {};
-  const chips = STUDIO_PL.map((p) => { const w = capWhy(p, kinds) || (p !== 'whatsapp' && !isConn(p) ? 'not connected' : ''); return `<button class="chip ${p === pl ? 'sel' : ''} ${w ? 'fade' : ''}" data-act="cpprev" data-p="${p}">${PL[p]}${w ? ` · ${esc(w)}` : ''}</button>`; }).join('') + [['linkedin', 'LinkedIn'], ['bluesky', 'Bluesky'], ['mastodon', 'Mastodon']].map(([, n]) => `<button class="chip fade" disabled>${n} · not posted by NEXA</button>`).join('');
+  const chips = C.plats.map((p) => { const w = capWhy(p, kinds); return `<button class="chip ${p === pl ? 'sel' : ''} ${w ? 'fade' : ''}" data-act="cpprev" data-p="${p}">${PL[p]}${w ? ` · ${esc(w)}` : ''}</button>`; }).join('');
   const shapes = kinds.img === 0 && kinds.vid > 0 ? [] : (PLAT_RATIOS[pl] || []);
   const shape = shapes.length > 1 ? `<div class="pv-shape"><span class="xs mu">Shape for ${esc(PL[pl])}</span><div class="chips">${shapes.map((k) => `<button class="chip ${k === rat ? 'sel' : ''}" data-act="cppr" data-p="${pl}" data-r="${k}">${k === 'orig' ? 'Original' : k}</button>`).join('')}</div></div>` : '';
   const rg = (f) => `<button class="btn sm" data-act="cpregen" data-p="${pl}" data-f="${f}" ${C.regen ? 'disabled' : ''}>${C.regen === `${pl}:${f}` ? 'Writing…' : 'Regenerate'}</button>`;
@@ -1966,8 +1968,9 @@ A.cpregen = async (d) => {
   C.regen = `${p}:${f}`; renderStack();
   try {
     const rk = `${p}:${f}`; C.rounds = C.rounds || {}; C.rounds[rk] = (C.rounds[rk] || 1) + 1;
-    const seen0 = C.wai && C.wai.key === waiKey(C) && C.wai.summary ? [C.note || '', `What the photos or video show: ${C.wai.summary}`].filter(Boolean).join('\n').slice(0, 1000) : (C.note || '');
-    const r = await fn('regenerate_caption', { post_id: C.post?.id || '', note: seen0, platform: p, field: f, current: cur, has_media: C.files.length > 0, has_video: C.files.some((x) => x.kind === 'video'), round: C.rounds[rk], caps: capsOf(C) });
+    // The note and the media description are sent separately: the note is a brief, and the current text is the one to change.
+    const desc = C.wai && C.wai.key === waiKey(C) ? C.wai.summary || '' : '';
+    const r = await fn('regenerate_caption', { post_id: C.post?.id || '', note: C.note || '', desc, platform: p, field: f, current: cur, has_media: C.files.length > 0, has_video: C.files.some((x) => x.kind === 'video'), round: C.rounds[rk], caps: capsOf(C) });
     if (f === 'title') dr.title = r.text; else dr.caption = r.text;
     toast('New text ready. Check it, then publish.');
   } catch (e) { toast(needsBackend(e)); }
@@ -2140,26 +2143,30 @@ A.cpcont = async (d) => {
   })).then(() => { if (S.cp === cur) renderStack(); });
   if (S.cp.plats.includes('discord') && dcBot()) { try { if (!S.dc) await dcLoad(); await dcSuggest(S.cp, true); } catch (e) { toast(needsBackend(e)); } renderStack(); }
 };
-A.cpdraft = async () => {
-  const C = S.cp; C.note = ($('#cp-n')?.value ?? C.note ?? '').trim();
+A.cpdraft = () => runCpDraft('cap');
+async function runCpDraft(btn) {
+  const C = S.cp; if (C.busy) return;
+  C.note = ($('#cp-n')?.value ?? C.note ?? '').trim();
   if (!C.plats.length) return toast('Pick at least one platform');
   if (!C.note) return toast('Write what this post is about first');
   // Each platform is checked against the photos and videos: a platform that cannot take them stops the post with the reason.
   const kinds = mediaKinds(C), bad = C.plats.find((p) => capWhy(p, kinds));
   if (bad) return toast(`${PL[bad]} ${capWhy(bad, kinds)}`);
-  C.busyBtn = 'cap'; C.ready = false;
+  C.busyBtn = btn; C.ready = false;
   // Waits for every photo and video to finish uploading. A failed one stops here with a message.
-  C.busy = C.files.some((f) => f.status !== 'ok') ? 'Uploading…' : 'Writing captions…'; renderStack();
+  C.busy = C.files.some((f) => f.status !== 'ok') ? 'Uploading…' : (C.files.length ? 'Looking at the media…' : 'Writing captions…'); renderStack();
   try { await cpAllDone(); } catch (e) { C.busy = ''; C.busyBtn = ''; renderStack(); return toast(e.message); }
   const plats = [...C.plats], failed = [];
   try {
+    const wai = C.files.length ? await cpLook(C) : null;
+    C.busy = 'Writing captions…'; renderStack();
     await cpSave(C);
     if (!C.post) throw new Error('The post could not be saved. Try again.');
     // One request per platform. The button and the busy line name the platform being written right now.
     for (const p of plats) {
       C.busy = `Writing caption for ${PL[p] || p}…`; renderStack(); cpBusyText(C.busy);
       try {
-        const r = await fn('studio_draft', { post_id: C.post.id, only: p, has_thumb: !!C.thumbs, caps: capsOf(C) });
+        const r = await fn('studio_draft', { post_id: C.post.id, only: p, has_thumb: !!C.thumbs, caps: capsOf(C), topic: wai?.topic || '', desc: wai?.summary || '' });
         C.drafts = { ...(C.drafts || {}), ...(r.drafts || {}) }; C.noteAi = r.note;
       } catch (e) { failed.push(PL[p] || p); }
     }
@@ -2179,56 +2186,51 @@ const blobB64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.o
 // Up to three still frames: photos as they are, a video at about half a second. Sent only for writing text; nothing is stored.
 // The analysis cache key: the picked files (name, size, date). Same files, same analysis.
 const waiKey = (C) => C.files.map((f) => `${f.orig?.name}:${f.orig?.size}:${f.orig?.lastModified}`).join('|');
-async function cpFrames(files) {
-  const out = [];
-  for (const f of files.filter((x) => x.src).slice(0, 3)) {
+// About six still frames in total: each photo once, each video at up to three points spread over its length. Plus each video's length.
+async function cpFrames(files, max = 6) {
+  const usable = files.filter((x) => x.src).slice(0, 10), out = [], lengths = [];
+  const per = Math.max(1, Math.min(3, Math.floor(max / Math.max(1, usable.length))));
+  for (const f of usable) {
+    if (out.length >= max) break;
     const url = URL.createObjectURL(f.src);
     try {
-      let src, w, h;
       if (f.kind === 'video') {
-        src = document.createElement('video'); src.muted = true; src.playsInline = true; src.preload = 'auto'; src.src = url;
-        await new Promise((ok, no) => { src.onloadeddata = ok; src.onerror = () => no(new Error('frame')); });
-        src.currentTime = Math.min(0.5, (src.duration || 1) / 2);
-        await new Promise((ok) => { src.onseeked = ok; });
-        w = src.videoWidth; h = src.videoHeight;
+        const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+        await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('frame')); });
+        const dur = Number.isFinite(v.duration) ? v.duration : 0;
+        lengths.push(`${Math.round(dur)} seconds`);
+        const times = dur > 0 ? (per === 1 ? [Math.min(0.5, dur / 2)] : Array.from({ length: per }, (_, i) => dur * (i + 0.5) / per)) : [0];
+        for (const t of times) {
+          if (out.length >= max) break;
+          if (t > 0) { v.currentTime = t; await new Promise((ok) => { v.onseeked = ok; }); }
+          out.push(await cpCanvas(v, v.videoWidth, v.videoHeight));
+        }
       } else {
-        src = new Image(); src.src = url; await src.decode(); w = src.naturalWidth; h = src.naturalHeight;
+        const im = new Image(); im.src = url; await im.decode();
+        out.push(await cpCanvas(im, im.naturalWidth, im.naturalHeight));
       }
-      const k = Math.min(1, 768 / Math.max(w, h, 1)), c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
-      c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-      const b = await canvasBlob(c, 'image/jpeg', 0.8);
-      out.push({ mime: 'image/jpeg', data: await blobB64(b) });
     } finally { URL.revokeObjectURL(url); }
   }
-  return out;
+  return { frames: out, lengths };
 }
-A.cpwrite = async () => {
-  const C = S.cp; if (C.busy) return;
-  C.note = ($('#cp-n')?.value ?? C.note ?? '').trim();
-  if (!C.files.length) return toast('Add a photo or video first');
-  const kinds = mediaKinds(C);
+async function cpCanvas(src, w, h) {
+  const k = Math.min(1, 768 / Math.max(w, h, 1)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return { mime: 'image/jpeg', data: await blobB64(await canvasBlob(c, 'image/jpeg', 0.8)) };
+}
+// Looks at the media once per set of files (cached in C.wai). The result is the picture's topic and a short description of details and style.
+async function cpLook(C) {
   const key = waiKey(C);
-  C.busyBtn = 'wai';
-  C.busy = kinds.total === 1 ? (kinds.vid ? 'Analysing video…' : 'Analysing image…') : 'Analysing images…';
-  renderStack();
-  try {
-    await cpAllDone();
-    // The analysis is kept for the same media, so Regenerate does not look at the media again.
-    let wai = C.wai && C.wai.key === key ? C.wai : null;
-    if (!wai) {
-      const frames = await cpFrames(C.files);
-      const a = await fn('studio_analyse', { frames, images: kinds.img, videos: kinds.vid });
-      wai = { key, summary: a.summary || '', topic: a.topic || '' }; C.wai = wai;
-    }
-    C.busy = 'Writing text…'; cpBusyText(C.busy);
-    const seen = [C.note, wai.summary ? `What the photos or video show: ${wai.summary}` : ''].filter(Boolean).join('\n');
-    const r = await fn('regenerate_caption', { post_id: C.post?.id || '', note: seen.slice(0, 1000), platform: C.plats[0] || 'instagram', field: 'topic', current: C.note || '', has_media: true, has_video: !!kinds.vid, round: 1 });
-    if (r.text) C.note = String(r.text).slice(0, 1000);
-    toast('Text written. Check it, or tap Regenerate for another try.');
-  } catch (e) { toast(needsBackend(e)); }
-  C.busy = ''; C.busyBtn = ''; renderStack();
-};
+  if (C.wai && C.wai.key === key) return C.wai;
+  const kinds = mediaKinds(C), { frames, lengths } = await cpFrames(C.files);
+  const a = await fn('studio_analyse', { frames, images: kinds.img, videos: kinds.vid, lengths: lengths.map((l, i) => `video ${i + 1}: ${l}`) });
+  C.wai = { key, summary: a.summary || '', topic: a.topic || '' };
+  return C.wai;
+}
+// Write with AI (top button) and Write captions with AI (bottom button) do the same thing: the note is read as a brief,
+// the media is looked at (cached), and one caption is written per selected platform. The note itself is never changed.
+A.cpwrite = () => runCpDraft('wai');
 
 A.cpycap = (d) => { const p = S.posts.find((x) => x.id === d.id); copyText(capOf(p, d.p)); };
 A.cpycapd = (d) => copyText(capText(S.cp.drafts[d.p] || {}));
@@ -2536,7 +2538,7 @@ async function loadPageData(p) {
   if (p === 'access' && S.owner) { const r = await fn('admin_users'); S.users = r.users || []; }
   if (p === 'portfolio') { const pf = await db('portfolio_items?select=*&order=created_at.asc').catch(() => null); if (pf) S.portfolio = pf; }
   if (p === 'blocklist') { const bl = await db('blocklist?select=*&order=created_at.asc').catch(() => null); if (bl) S.blist = bl; }
-  if ((p === 'studiosettings' || p === 'create') && S.owner) { S.ss = await fn('studio_settings_get').catch(() => ({ on: {}, socials: {}, links: [], dm: false })); }
+  if ((p === 'studiosettings' || p === 'create') && S.owner) { S.ss = await fn('studio_settings_get').catch(() => ({ defaults: {}, socials: {}, links: [] })); }
 }
 
 function pfPage() {
@@ -2590,28 +2592,36 @@ function extraPage(pg) {
 /* ---------- Studio settings (owner only) ---------- */
 const CAP_KEYS = [['website', 'Website'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['threads', 'Threads'], ['gmail', 'Gmail contact'], ['whatsapp', 'WhatsApp'], ['other', 'Other link'], ['dm', 'DM line']];
 const SS_SOC = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['threads', 'Threads']];
-// The saved Studio default pre-fills every post. A post keeps its own switches (S.cp.caps) and never changes the default.
-const capOn = (s, k) => (k === 'dm' ? !!s.dm : !!(s.on || {})[k]);
-function capDefaults() { const s = S.ss || {}; return Object.fromEntries(CAP_KEYS.map(([k]) => [k, capOn(s, k)])); }
-function capsOf(C) { return C.caps || capDefaults(); }
+// Switches are per platform. Each platform starts with its own Studio default (S.ss.defaults[platform]).
+// A post keeps only the switches it changed (S.cp.caps[platform][key]); changing them never changes the default.
+const CAP_DM_OK = ['instagram', 'facebook'];
+const capKeysFor = (p) => CAP_KEYS.filter(([k]) => k !== 'dm' || CAP_DM_OK.includes(p));
+const capOn = (s, p, k) => !!(((s && s.defaults) || {})[p] || {})[k];
+function capDefaults(p) { return Object.fromEntries(CAP_KEYS.map(([k]) => [k, capOn(S.ss || {}, p, k)])); }
+function capsOf(C) { const own = C.caps || {}; return Object.fromEntries(STUDIO_PL.map((p) => [p, { ...capDefaults(p), ...(own[p] || {}) }])); }
 function capCard(C) {
+  if (!C.plats.length) return '';
   const caps = capsOf(C);
-  return `<div class="card col"><div class="b">Caption settings for this post</div><p class="mu xs">Starts with your Studio default. A switch you change here is for this post only.</p><div class="chips">${CAP_KEYS.map(([k, l]) => `<button class="chip ${caps[k] ? 'sel' : ''}" data-act="cpcap" data-k="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+  return `<div class="card col"><div class="b">Caption settings for this post</div><p class="mu xs">Each platform starts with its Studio default. A switch you change here is for this post only.</p>${C.plats.map((p) => `<div class="col"><span class="b sm">${PL[p]}</span><div class="chips">${capKeysFor(p).map(([k, l]) => `<button class="chip ${caps[p][k] ? 'sel' : ''}" data-act="cpcap" data-p="${p}" data-k="${k}">${esc(l)}</button>`).join('')}</div></div>`).join('')}</div>`;
 }
-A.cpcap = (d) => { const C = S.cp; C.note = $('#cp-n')?.value ?? C.note; C.caps = { ...capsOf(C) }; C.caps[d.k] = !C.caps[d.k]; renderStack(); };
+A.cpcap = (d) => {
+  const C = S.cp; C.note = $('#cp-n')?.value ?? C.note;
+  const own = { ...(C.caps || {}) }; own[d.p] = { ...(own[d.p] || {}) };
+  own[d.p][d.k] = !capsOf(C)[d.p][d.k]; C.caps = own; renderStack();
+};
 function ssPage() {
   const s = S.ss; if (!s || !Object.keys(s).length) return ['Studio settings', '<div class="col"><p class="mu sm">Loading…</p></div>'];
   const so = s.socials || {};
   return ['Studio settings', `<div class="col">
-  <div class="card col"><div class="b">Default for every post</div><p class="mu xs">Switch on what should go on every post. Each new post starts with these. On the captions screen you can change a switch for one post only; that does not change this default.</p>
-  <div class="chips">${CAP_KEYS.map(([k, l]) => `<button class="chip ${capOn(s, k) ? 'sel' : ''}" data-act="sston" data-v="${k}">${esc(l)}</button>`).join('')}</div>
-  <p class="mu xs">DM line: NEXA writes it from the post, only on Instagram and Facebook. Gmail contact: on the other platforms the caption says "contact Jangid Cuts on" your email.</p></div>
-  <div class="card col"><div class="b">Your details</div>
+  <div class="card col"><div class="b">Your details</div><p class="mu xs">Read fresh each time a caption is written. A platform only uses a detail when its switch is on for that platform.</p>
   <div class="fld"><label>Website</label><input id="ss-w" type="url" value="${esc(s.website || '')}" autocapitalize="none" placeholder="https://your-site.com"></div>
   <div class="fld"><label>Contact email (Gmail)</label><input id="ss-e" type="email" value="${esc(s.email || '')}" autocapitalize="none"></div>
   <div class="fld"><label>WhatsApp number (with country code)</label><input id="ss-wa" value="${esc(s.whatsapp || '')}" placeholder="+91..."></div>
   <div class="fld"><label>Other link</label><input id="ss-o" value="${esc((s.links || [])[0] || '')}" autocapitalize="none"></div>
   ${SS_SOC.map(([k, l]) => `<div class="fld"><label>${l} link</label><input id="ss-s-${k}" value="${esc(so[k] || '')}" autocapitalize="none"></div>`).join('')}</div>
+  <div class="card col"><div class="b">Default for every post, per platform</div><p class="mu xs">Choose what goes on each platform by default. Each new post starts with these. On the create page you can change a switch for one post only; that does not change this default.</p>
+  ${STUDIO_PL.map((p) => `<div class="col ss-pl"><span class="b sm">${PL[p]}</span><div class="chips">${capKeysFor(p).map(([k, l]) => `<button class="chip ${capOn(s, p, k) ? 'sel' : ''}" data-act="sston" data-p="${p}" data-v="${k}">${esc(l)}</button>`).join('')}</div></div>`).join('')}
+  <p class="mu xs">DM line: NEXA writes it from the post, only on Instagram and Facebook. Gmail contact: on the other platforms the caption says "contact Jangid Cuts on" your email.</p></div>
   <button class="btn p w big" data-act="ssave">Save Studio settings</button></div>`];
 }
 // Keeps what was typed before a toggle re-draws the page.
@@ -2622,7 +2632,7 @@ function ssRead() {
   s.socials = s.socials || {}; SS_SOC.forEach(([k]) => { s.socials[k] = $('#ss-s-' + k).value.trim(); });
   return s;
 }
-A.sston = (d) => { const s = ssRead(); if (!s) return; if (d.v === 'dm') s.dm = !s.dm; else { s.on = s.on || {}; s.on[d.v] = !s.on[d.v]; } renderStack(); };
+A.sston = (d) => { const s = ssRead(); if (!s) return; s.defaults = { ...(s.defaults || {}) }; const row = { ...(s.defaults[d.p] || {}) }; row[d.v] = !row[d.v]; s.defaults[d.p] = row; renderStack(); };
 A.ssave = async () => {
   const s = ssRead(); if (!s) return;
   try { S.ss = await fn('studio_settings_save', { settings: s }); renderStack(); toast('Saved'); } catch (e) { toast(needsBackend(e)); }
