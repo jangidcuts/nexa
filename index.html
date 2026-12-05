@@ -807,7 +807,7 @@ const A = {
   tab(d) { S.tab = d.v; S.stack = []; if (d.v === 'chat') S.chatUnread = false; render(); },
   goleads() { S.tab = 'leads'; S.stack = []; render(); },
   goinbox() { A.bell(); },
-  push: (d) => push(d.p, d.a), pop() { S.stack.pop(); render(); },
+  push: (d) => push(d.p, d.a), pop() { const t = S.stack.at(-1); if (t?.p === 'create' && S.cp) { if (S.cp.step === 'edit') return A.cpback(); cpSaveQuiet(); } S.stack.pop(); render(); },
   client: (d) => push('client', d.id),
   dgo(d) { const t = d.t; closeDrawer(); if (t === 'logout') return Auth.logout(); S.stack = []; if (t.startsWith('tab:')) { S.tab = t.slice(4); render(); } else if (t.startsWith('inbox:')) { S.inboxTab = t.slice(6); push('inbox'); } else { const [, p, a] = t.split(':'); push(p, a); } },
   bell() { S.inboxTab = unreadN() ? 'notifs' : 'clients'; S.stack = []; push('inbox'); markRead(); $('#bell').innerHTML = ic('bell'); },
@@ -1184,7 +1184,7 @@ function thumbCard(C) {
 // The one-time question before publishing, when a thumbnail would help and none is set.
 function thumbAsk(C) {
   const names = C.plats.filter((p) => THUMB_PL.includes(p)).map((p) => PL[p]).join(' and ');
-  return `<div class="card col" role="alert"><div class="b">Add a thumbnail for ${esc(names)}?</div><p class="mu xs">A picture of your choice shows as the video's thumbnail. Without one, the platform picks a frame. You can also post without it.</p><div class="row"><button class="btn p grow" data-act="cpthumbask" ${C.thumbBusy ? 'disabled' : ''}>Add</button><button class="btn grow" data-act="cpthumbskip" ${C.busy ? 'disabled' : ''}>Skip, post without</button></div><input type="file" id="cp-th" accept="*/*" class="sr-only" data-act="cpthumbfile"></div>`;
+  return `<div class="card col thumb-ask" role="alert"><div class="b">Add a thumbnail for ${esc(names)}?</div><p class="mu xs">A picture of your choice shows as the video's thumbnail. Without one, the platform picks a frame. You can also post without it.</p><div class="row"><button class="btn p grow" data-act="cpthumbask" ${C.thumbBusy ? 'disabled' : ''}>Add</button><button class="btn grow" data-act="cpthumbskip" ${C.busy ? 'disabled' : ''}>Skip, post without</button></div><input type="file" id="cp-th" accept="*/*" class="sr-only" data-act="cpthumbfile"></div>`;
 }
 function cpStatusText(it) { return it.status === 'proc' ? 'Getting ready…' : it.status === 'wait' || it.status === 'busy' ? 'Uploading…' : ''; }
 // Tiles of the picked files. Numbers only: no file is labelled as the cover. Each tile can be removed, adjusted (photos) or retried.
@@ -1273,6 +1273,7 @@ function cpPreview(C) {
   const tip = kinds.img === 0 && kinds.vid > 0 ? 'Video goes up in its own shape, not cropped.' : (pl === 'instagram' ? 'All photos in one Instagram post share one shape. ' : '') + (RATIO_TIP[rat] || '');
   return `<div class="chips pv-pick">${chips}</div><div class="pv-frame ${why ? 'pv-off' : ''}"><div class="pv-head"><span class="b sm">${esc(PL[pl])}</span><span class="mu xs">${why ? esc(why) : 'Preview'}</span></div>${shape}<p class="xs mu">${esc(tip)}</p><div class="pv pv-${pl}">${pvMock(C, pl, rat, d)}</div><div class="pv-body">${body}</div></div>`;
 }
+const pubLabel = (C) => { const n = C.plats.filter((p) => p !== 'whatsapp').length; return n ? `Publish to ${n} platform${n > 1 ? 's' : ''}` : 'Publish'; };
 function createPage() {
   const C = S.cp, busy = C.busy;
   if (C.step === 'done') {
@@ -1284,9 +1285,9 @@ function createPage() {
       ${p === 'youtube' ? `<div class="fld"><div class="row"><label class="grow">Title</label>${rg(p, 'title')}</div><input data-dk="${p}:title" value="${esc(d.title || '')}" maxlength="100"></div>` : ''}<div class="fld"><div class="row"><label class="grow">${p === 'youtube' ? 'Description' : 'Caption'}</label>${rg(p, 'caption')}</div><textarea data-dk="${p}:caption" style="min-height:120px">${esc(d.caption || '')}</textarea></div><p class="mu xs" data-cnt="${p}">${capCount(p, d, mediaKinds(C).total > 0)}</p>
       ${['youtube', 'telegram', 'discord', 'whatsapp'].includes(p) ? '' : `<div class="fld"><label>Hashtags</label><input data-dk="${p}:hashtags" value="${esc((d.hashtags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' '))}" autocapitalize="none"></div>`}</div>`; };
     const n = C.plats.filter((p) => p !== 'whatsapp').length;
-    return ['Check and publish', `<div class="col"><p class="mu xs">${esc(C.noteAi || 'Captions and hashtags are written from NEXA\'s own knowledge. No live trend data is used.')}</p>${C.plats.map(box).join('')}${C.askThumb ? thumbAsk(C) : ''}${dcPick(C)}
+    return ['Check and publish', `<div class="col"><p class="mu xs">${esc(C.noteAi || 'Captions and hashtags are written from NEXA\'s own knowledge. No live trend data is used.')}</p>${C.plats.map(box).join('')}${dcPick(C)}
     <div class="card col"><div class="b sm">Teach Studio (saved for every next post)</div><div class="row"><input id="cp-l" placeholder="e.g. Always add my Instagram handle at the end"><button class="ib" data-act="cplesson" aria-label="Save">${ic('plus', 20)}</button></div>${S.lessons.filter((l) => l.tag === 'studio').map((l) => `<div class="row"><span class="grow sm">${esc(l.text)}</span><button class="ib" data-act="dell" data-id="${l.id}" aria-label="Forget">${ic('x', 16)}</button></div>`).join('')}</div>
-    ${capCard(C)}<div class="row"><button class="btn grow" data-act="cpredraft" ${busy ? 'disabled' : ''}>Rewrite</button><button class="btn p grow" data-act="cppub" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : n ? `Publish to ${n} platform${n > 1 ? 's' : ''}` : 'Save'}</button></div></div>`];
+    ${capCard(C)}${C.askThumb ? thumbAsk(C) : ''}<div class="row"><button class="btn grow" data-act="cpredraft" ${busy ? 'disabled' : ''}>Rewrite</button><button class="btn p grow" data-act="cppub" ${busy ? 'disabled' : ''}>${busy ? esc(busy) : pubLabel(C)}</button></div></div>`];
   }
   const kinds = mediaKinds(C), n = C.files.length;
   const failed = C.files.filter((f) => f.status === 'err').length, left = C.files.filter((f) => f.status !== 'ok' && f.status !== 'err').length;
@@ -1306,7 +1307,7 @@ function createPage() {
   <div class="card col"><div class="b">Post on</div><div class="chips">${STUDIO_PL.map(chip).join('')}</div><p class="mu xs">Connected platforms that can take these photos or videos are picked for you. A platform that cannot is shown with the reason. You can change the picks.</p></div>
   ${thumbWanted(C) ? thumbCard(C) : ''}
   ${capCard(C)}
-  <button class="btn p w big" data-act="cpdraft" ${busy ? 'disabled' : ''}>${busy && C.busyBtn === 'cap' ? esc(busy) : 'Write captions with AI'}</button>${C.ready ? '<button class="btn p w big" data-act="cpshow">Captions generated, tap to view</button>' : ''}</div>`];
+  <button class="btn p w big" data-act="cpdraft" ${busy ? 'disabled' : ''}>${busy && C.busyBtn === 'cap' ? esc(busy) : 'Write captions with AI'}</button>${C.ready ? '<button class="btn p w big" data-act="cpshow">Captions generated, tap to view</button>' : ''}${C.askThumb ? thumbAsk(C) : ''}<button class="btn p w big" data-act="cppub" ${busy ? 'disabled' : ''}>${pubLabel(C)}</button></div>`];
 }
 
 /* ---------- full-screen pages ---------- */
@@ -1981,6 +1982,32 @@ async function uploadFile(f) {
   return { path, url: `${CFG.URL}/storage/v1/object/public/studio/${path}`, type: f.type.startsWith('video/') ? 'video' : 'image', mime: f.type, size: f.file.size };
 }
 const capOf = (post, p) => capText((post?.drafts || {})[p] || {});
+// What is kept for each picked photo or video: where it is stored, its size and its crop per platform. Every entry also carries the shapes and caption settings.
+function cpSaved(C) {
+  return C.files.filter((f) => f.status === 'ok' && f.media).map((f) => ({ ...f.media, w: f.w || f.media.w || 0, h: f.h || f.media.h || 0, dur: f.dur || f.media.dur || 0, crop: f.crop || {}, ui: { pr: C.pr || {}, caps: C.caps || null } }));
+}
+// Saves the unfinished post: note, platforms, photos and videos with their order and crops, and the captions as they are on screen.
+async function cpSave(C) {
+  const note = (C.note || '').trim(), media = cpSaved(C);
+  const body = { note, platforms: [...(C.plats || [])], media, drafts: C.drafts || {} };
+  if (!C.post) {
+    if (!note && !media.length) return;
+    const rows = await db('studio_posts', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ user_id: S.uid, ...body, status: 'draft' }) });
+    if (rows && rows[0]) C.post = rows[0];
+    return;
+  }
+  await db(`studio_posts?id=eq.${C.post.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+  Object.assign(C.post, body);
+}
+function cpSaveQuiet() { const C = S.cp; if (C && S.owner) cpSave(C).catch((e) => toast(needsBackend(e))); }
+// Photos from a saved post are fetched again before they are cropped or published.
+async function cpEnsureSrc(C) {
+  for (const f of C.files.filter((x) => x.kind === 'image' && x.status === 'ok' && !x.src)) {
+    try { const r = await fetch(f.url); if (!r.ok) throw new Error('fetch'); f.src = await r.blob(); } catch (e) { throw new Error('Some photos could not be loaded. Tap Publish again.'); }
+  }
+}
+// Back from the captions page goes to the preview with everything kept, and the draft is saved.
+A.cpback = async () => { const C = S.cp; C.step = 'pick'; C.ready = false; C.askThumb = false; renderStack(); try { await cpSave(C); } catch (e) { toast(needsBackend(e)); } };
 // Coming back to Create keeps an unfinished post (media, platforms, captions, crops). A finished or missing one starts clean.
 A.create = () => { if (S.owner && (!S.cp || !S.cp.drafts || !S.cp.results || S.cp.step === 'done')) cpReset(); push('create'); };
 A.cppick = () => $('#cp-f')?.click();
@@ -2101,8 +2128,16 @@ A.sdel = async (d) => {
 };
 A.cpcont = async (d) => {
   const p = S.posts.find((x) => x.id === d.id); if (!p) return toast('This post is no longer available');
-  S.cp = { files: [], note: p.note || '', plats: [...(p.platforms || [])], auto: [], off: [], post: p, drafts: JSON.parse(JSON.stringify(p.drafts || {})), results: {}, step: 'edit', busy: '' };
+  const saved = Array.isArray(p.media) ? p.media.filter(Boolean) : [], ui = (saved.find((m) => m.ui) || {}).ui || {};
+  // The photos and videos come back in their saved order, with their crops and sizes. Photos are fetched again in the background.
+  const files = saved.map((m) => ({ id: Math.random().toString(36).slice(2), kind: m.type === 'video' ? 'video' : 'image', type: m.mime || (m.type === 'video' ? 'video/mp4' : 'image/jpeg'), url: m.url, view: m.type === 'video' ? '' : m.url, status: 'ok', err: '', media: m, crop: m.crop || {}, src: null, w: m.w || 0, h: m.h || 0, dur: m.dur || 0, orig: null }));
+  cpReset();
+  Object.assign(S.cp, { files, note: p.note || '', plats: [...(p.platforms || [])], auto: [], off: [], post: p, drafts: JSON.parse(JSON.stringify(p.drafts || {})), step: 'edit', pr: ui.pr || {}, caps: ui.caps || null });
   push('create');
+  const cur = S.cp;
+  Promise.all(files.filter((f) => f.kind === 'image').map(async (f) => {
+    try { const r = await fetch(f.url); if (!r.ok) return; f.src = await r.blob(); if (!f.w) { const bmp = await createImageBitmap(f.src); f.w = bmp.width; f.h = bmp.height; bmp.close(); } } catch (e) { /* Move and zoom and publish fetch it again */ }
+  })).then(() => { if (S.cp === cur) renderStack(); });
   if (S.cp.plats.includes('discord') && dcBot()) { try { if (!S.dc) await dcLoad(); await dcSuggest(S.cp, true); } catch (e) { toast(needsBackend(e)); } renderStack(); }
 };
 A.cpdraft = async () => {
@@ -2118,14 +2153,8 @@ A.cpdraft = async () => {
   try { await cpAllDone(); } catch (e) { C.busy = ''; C.busyBtn = ''; renderStack(); return toast(e.message); }
   const plats = [...C.plats], failed = [];
   try {
-    if (!C.post) {
-      const media = C.files.map((f) => f.media);
-      const rows = await db('studio_posts', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ user_id: S.uid, note: C.note, platforms: C.plats, media, status: 'draft' }) });
-      C.post = rows[0];
-    } else {
-      await db(`studio_posts?id=eq.${C.post.id}`, { method: 'PATCH', body: JSON.stringify({ note: C.note, platforms: C.plats }) });
-      C.post.note = C.note; C.post.platforms = [...C.plats];
-    }
+    await cpSave(C);
+    if (!C.post) throw new Error('The post could not be saved. Try again.');
     // One request per platform. The button and the busy line name the platform being written right now.
     for (const p of plats) {
       C.busy = `Writing caption for ${PL[p] || p}…`; renderStack(); cpBusyText(C.busy);
@@ -2272,9 +2301,17 @@ async function cpPlatMedia(C) {
   return out;
 }
 A.cppub = async () => {
-  const C = S.cp; if (!C.post || C.busy) return;
-  // Asked once per post: a video post on a platform that takes a thumbnail, with none set. Skipping posts without one.
-  if (thumbWanted(C) && !C.thumbs && !C.thumbAsked) { C.askThumb = true; renderStack(); return; }
+  const C = S.cp;
+  if (C.busy) return toast(C.busy);
+  if (!C.plats.length) return toast('Pick at least one platform');
+  const unwritten = C.plats.filter((p) => { const d = (C.drafts || {})[p] || {}; return !(d.caption || d.title); });
+  if (!C.post || unwritten.length) return toast('Write the captions first: tap Write captions with AI, then publish.');
+  C.askThumb = false; C.busy = C.files.some((f) => f.status !== 'ok') ? 'Uploading…' : 'Saving…'; renderStack();
+  try { await cpAllDone(); await cpEnsureSrc(C); } catch (e) { C.busy = ''; renderStack(); return toast(e.message); }
+  // Asked once per post: a video post on a platform that takes a thumbnail, with none set. The question shows next to the Publish button.
+  if (thumbWanted(C) && !C.thumbs && !C.thumbAsked) { C.busy = ''; C.askThumb = true; renderStack(); setTimeout(() => document.querySelector('.thumb-ask')?.scrollIntoView({ block: 'center' }), 60); return; }
+  // Saves the photos, crops, captions and settings on screen, so the publish uses exactly what is shown.
+  try { await cpSave(C); } catch (e) { C.busy = ''; renderStack(); return toast(needsBackend(e)); }
   C.busy = 'Preparing photos…'; renderStack();
   C.pub = { rows: C.plats.map((p) => ({ p, state: 'wait', reason: '', url: '' })) };
   pubOv(C, 'wait');
