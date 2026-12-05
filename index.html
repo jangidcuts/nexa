@@ -497,12 +497,13 @@ const Auth = {
     return this.refreshing;
   },
   // A lost connection or a server fault keeps the session (the caller shows its own message). Only a refused session (a 4xx answer) is cleared, and the page goes to the login.
+  // The refresh has a time limit, so a stalled connection cannot hold every later call waiting on it.
   async refresh(rt) {
-    try { const j = await this.call('token?grant_type=refresh_token', { refresh_token: rt }); this.save(j); return j.access_token; }
+    try { const j = await this.call('token?grant_type=refresh_token', { refresh_token: rt }, 15000); this.save(j); return j.access_token; }
     catch (e) { if (e instanceof TypeError || !(e.status >= 400 && e.status < 500)) throw e; this.set(null); location.reload(); return null; }
   },
-  async call(path, body) {
-    const r = await fetch(`${CFG.URL}/auth/v1/${path}`, { method: 'POST', headers: { apikey: CFG.KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  async call(path, body, ms = 30000) {
+    const r = await fetch(`${CFG.URL}/auth/v1/${path}`, { method: 'POST', headers: { apikey: CFG.KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const err = new Error(friendly(j.msg || j.error_description || j.message || 'Something went wrong')); err.status = r.status; throw err; }
     return j;
@@ -798,7 +799,13 @@ async function doReset() {
   catch (x) { say(/code|token|expired/i.test(x.message) ? 'That code is wrong or has expired.' : x.message); }
 }
 /* ---------- actions ---------- */
-const needsBackend = (e) => (/unknown action/i.test(e.message) ? 'The backend needs the latest update first.' : e.message);
+const needsBackend = (e) => {
+  if (/unknown action/i.test(e.message)) return 'The backend needs the latest update first.';
+  if (e.name === 'TimeoutError' || e.name === 'AbortError') return 'That took too long. Please try again.';
+  if (e instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(e.message)) return 'Could not reach Nexa. Check your internet connection and try again.';
+  if (e.status >= 500) return 'Nexa is busy right now. Please try again in a minute.';
+  return e.message;
+};
 const validEmail = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 const A = {
   google: () => Auth.google(), signin: doSignin, signup: doSignup, verify: doVerify, reset: doReset,
