@@ -1858,7 +1858,7 @@ async function cpRun(it) {
       const file = it.kind === 'video' ? it.src : new File([it.src], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
       const media = await uploadFile({ file, type: file.type, it });
       if (!S.cp.files.includes(it)) return;
-      it.media = it.kind === 'video' ? { ...media, w: it.w || 0, h: it.h || 0, dur: it.dur || 0 } : media; it.status = 'ok'; it.err = ''; it.pct = 0; it.tus = null; return;
+      it.media = it.kind === 'video' ? { ...media, w: it.w || 0, h: it.h || 0, dur: it.dur || 0 } : media; it.status = 'ok'; it.err = ''; it.pct = 0; it.tus = null; cpAutoSave(); return;
     } catch (e) {
       // A stalled upload (no answer within its time limit) is not sent again: it stops here and the owner taps Retry.
       if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) { why = 'The upload took too long. Check your connection, then tap Retry.'; break; }
@@ -2147,19 +2147,32 @@ function cpSaved(C) {
   return C.files.filter((f) => f.status === 'ok' && f.media).map((f) => ({ ...f.media, w: f.w || f.media.w || 0, h: f.h || f.media.h || 0, dur: f.dur || f.media.dur || 0, crop: f.crop || {}, ui: { pr: C.pr || {}, caps: C.caps || null } }));
 }
 // Saves the unfinished post: note, platforms, photos and videos with their order and crops, and the captions as they are on screen.
-async function cpSave(C) {
+// Saves of one post run one after another, so an older save cannot land after a newer one and a second save never makes a second draft.
+const CP_SAVING = new WeakMap();
+function cpSave(C) {
+  const run = (CP_SAVING.get(C) || Promise.resolve()).then(() => cpSaveNow(C));
+  CP_SAVING.set(C, run.catch(() => {}));
+  return run;
+}
+async function cpSaveNow(C) {
   const note = (C.note || '').trim(), media = cpSaved(C);
   const body = { note, platforms: [...(C.plats || [])], media, drafts: C.drafts || {} };
   if (!C.post) {
     if (!note && !media.length) return;
     const rows = await db('studio_posts', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ user_id: S.uid, ...body, status: 'draft' }) });
-    if (rows && rows[0]) C.post = rows[0];
+    // The new draft goes into the Studio list at once (the list is read at page load only).
+    if (rows && rows[0]) { C.post = rows[0]; S.posts = [C.post, ...S.posts.filter((x) => x.id !== C.post.id)].slice(0, 10); }
     return;
   }
   await db(`studio_posts?id=eq.${C.post.id}`, { method: 'PATCH', body: JSON.stringify(body) });
   Object.assign(C.post, body);
+  S.posts = S.posts.map((x) => (x.id === C.post.id ? C.post : x));
 }
-function cpSaveQuiet() { const C = S.cp; if (C && S.owner) cpSave(C).catch((e) => toast(needsBackend(e))); }
+// Back from Create: the draft is saved, then the Studio list is read again and drawn, so the draft shows without a refresh.
+function cpSaveQuiet() { const C = S.cp; if (C && S.owner) return cpSave(C).then(studioRedraw, (e) => toast(needsBackend(e))); }
+function studioRedraw() { if (!S.stack.length && S.tab === 'studio') refreshStudioPosts(); }
+// A finished upload saves the unfinished post at once, so the draft is kept even if the page is left another way. Errors stay quiet here: Back and Publish report them.
+function cpAutoSave() { const C = S.cp; if (C && S.owner) cpSave(C).then(studioRedraw, () => {}); }
 // Photos from a saved post are fetched again before they are cropped or published.
 async function cpEnsureSrc(C) {
   for (const f of C.files.filter((x) => x.kind === 'image' && x.status === 'ok' && !x.src)) {
