@@ -531,7 +531,7 @@ async function db(path, opt = {}, pub = false) {
 }
 async function fn(action, body = {}) {
   const t = await Auth.token();
-  const r = await fetch(`${CFG.URL}/functions/v1/${CFG.FN}`, { method: 'POST', headers: { apikey: CFG.KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...body }), signal: timeLimit(action === 'chat' ? 100000 : action === 'studio_publish' ? 420000 : 60000) });
+  const r = await fetch(`${CFG.URL}/functions/v1/${CFG.FN}`, { method: 'POST', headers: { apikey: CFG.KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...body }), signal: timeLimit(action === 'chat' ? 100000 : action === 'studio_publish' ? 420000 : action === 'studio_analyse' ? 120000 : 60000) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error(j.error || 'Backend error ' + r.status);
   return j;
