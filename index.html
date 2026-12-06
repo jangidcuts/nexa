@@ -533,8 +533,20 @@ async function fn(action, body = {}) {
   const t = await Auth.token();
   const r = await fetch(`${CFG.URL}/functions/v1/${CFG.FN}`, { method: 'POST', headers: { apikey: CFG.KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...body }), signal: timeLimit(action === 'chat' ? 100000 : action === 'studio_publish' ? 420000 : action === 'studio_analyse' ? 120000 : 60000) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.error) throw new Error(j.error || 'Backend error ' + r.status);
+  if (!r.ok || j.error) { const e = new Error(j.error || 'Backend error ' + r.status); if (r.status === 504) e.serverGaveUp = true; throw e; }
   return j;
+}
+// Telegram sends a video in one go. When the server gives up waiting (a 504), the post can still finish on the server, so the saved result is read for a while before the app decides.
+async function telegramLateResult(postId, before) {
+  for (let i = 0; i < 8; i++) {
+    await new Promise((ok) => setTimeout(ok, 15000));
+    try {
+      const rows = await db(`studio_posts?id=eq.${encodeURIComponent(postId)}&select=results`);
+      const now = rows && rows[0] && rows[0].results ? rows[0].results.telegram : null;
+      if (now && JSON.stringify(now) !== before && now.status !== 'uploading') return now;
+    } catch (e) { /* try again on the next round */ }
+  }
+  return null;
 }
 
 /* ---------- legal pages (editable from the Admin panel) ---------- */
@@ -2568,6 +2580,7 @@ A.cppub = async () => {
   // One request per platform, in turn. Each line turns from a spinner into a tick or a cross when its own answer comes back.
   for (const row of C.pub.rows) {
     const p = row.p; row.state = 'busy'; pubOv(C, 'wait');
+    const before = JSON.stringify((C.results || {})[p] || null);
     try {
       // A long video goes up to YouTube in steps: each answer says "uploading" with the percent done, and the app asks again until the video is up.
       let res = null, going = 0;
@@ -2585,8 +2598,15 @@ A.cppub = async () => {
       else if (/may or may not/i.test(String(res.error || ''))) { row.state = 'unsure'; row.reason = res.error; }
       else { row.state = 'fail'; row.reason = res.error || res.reason || 'Not posted. Try again later.'; }
     } catch (e) {
+      // Telegram: the server stopped waiting. The saved result is checked, so a post that went up is shown as posted.
+      if (p === 'telegram' && e && e.serverGaveUp) {
+        const got = await telegramLateResult(C.post.id, before);
+        if (got && got.status === 'posted') { row.state = 'ok'; row.url = got.url || ''; }
+        else if (got && got.status === 'error' && got.error) { row.state = 'fail'; row.reason = got.error; }
+        else { row.state = 'unsure'; row.reason = 'Telegram did not answer in time. The post may or may not have gone up. Check your Telegram channel before trying again, so it is not posted twice.'; }
+      }
       // The answer did not come back in time: the post may have gone up, so it is not shown as failed.
-      if (/timed out|timeout|aborted/i.test(`${e && e.name} ${e && e.message}`)) { row.state = 'unsure'; row.reason = 'The answer did not come back in time. The post may or may not have gone up. Check your profile before trying again, so it is not posted twice.'; }
+      else if (/timed out|timeout|aborted/i.test(`${e && e.name} ${e && e.message}`)) { row.state = 'unsure'; row.reason = 'The answer did not come back in time. The post may or may not have gone up. Check your profile before trying again, so it is not posted twice.'; }
       else { row.state = 'fail'; row.reason = needsBackend(e); }
     }
     pubOv(C, 'wait');
