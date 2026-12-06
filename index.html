@@ -1174,7 +1174,7 @@ const capText = (d) => [d?.title, d?.caption, (d?.hashtags || []).map((h) => '#'
 const dcResLine = (p, r) => `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.channels.map((c) => `<div>#${esc(c.name || 'channel')}: ${c.status === 'posted' ? `<span class="okc">Posted</span>${c.url ? ` · <a href="${esc(c.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}` : `<span class="bad">${esc(c.error || 'Failed')}</span>`}</div>`).join('')}</span></div>`;
 // AI pick line: says what the AI chose and why, or that the owner changed the picks.
 const dcAiLine = (C) => { const a = C.dcAi; if (!a) return ''; if (a.manual) return '<p class="mu xs">You chose these channels.</p>'; if (a.ids?.length) return `<p class="xs">${badge('AI picked', 'gok')} ${esc(a.reason || '')}</p>`; return a.reason ? `<p class="mu xs">${esc(a.reason)}</p>` : ''; };
-const dcPick = (C) => !C.plats.includes('discord') || !dcBot() ? '' : `<div class="card col"><div class="row"><span class="grow b">Discord channels</span><button class="link" data-act="dcrefresh" style="padding:0">Refresh</button>${(S.dc?.channels || []).length ? '<button class="btn sm" data-act="dcsuggest">Re-pick with AI</button>' : ''}</div>${(S.dc?.channels || []).length ? `<div class="chips">${S.dc.channels.map((c) => `<button class="chip big ${(C.dcSel || []).includes(c.id) ? 'sel' : ''}" data-act="cpdc" data-id="${esc(c.id)}">#${esc(c.name)}</button>`).join('')}</div>${dcAiLine(C)}<p class="mu xs">Tap the channels to post in. Each channel gets its own result.</p>` : '<p class="mu xs">No channels loaded yet. Tap Refresh.</p>'}</div>`;
+const dcPick = (C) => !C.plats.includes('discord') || !dcBot() ? '' : `<div class="card col"><div class="row"><span class="grow b">Discord channels</span><button class="link" data-act="dcrefresh" style="padding:0">Refresh</button>${(S.dc?.channels || []).length ? '<button class="btn sm" data-act="dcsuggest">Re-pick with AI</button>' : ''}</div>${(S.dc?.channels || []).length ? `<div class="chips">${S.dc.channels.map((c) => `<button class="chip big ${(C.dcSel || []).includes(c.id) ? 'sel' : ''}" data-act="cpdc" data-id="${esc(c.id)}">#${esc(c.name)}</button>`).join('')}</div>${dcAiLine(C)}<p class="mu xs">Tap the channels to post in. Each channel gets its own result.</p>` : `<p class="mu xs">${S.dc ? 'No Discord channel found for this bot. Check that the bot can view and post in a text channel of the server, then tap Refresh.' : 'No channels loaded yet. Tap Refresh.'}</p>`}</div>`;
 const resLine = (p, r, post) => Array.isArray(r.channels) ? dcResLine(p, r) : `<div class="res"><span class="pn">${PL[p] || p}</span><span class="grow">${r.status === 'posted' ? `<span class="okc">Posted</span>${r.thumb && r.thumb.ok === false ? `, thumbnail failed: ${esc(r.thumb.error || 'unknown reason')}` : ''}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener" class="link" style="padding:0">Open</a>` : ''}${r.note ? `<br><span class="mu xs">${esc(r.note)}</span>` : ''}` : r.status === 'manual' ? `Copy and post it yourself <button class="link" data-act="cpycap" data-id="${post.id}" data-p="${p}" style="padding:0 0 0 6px">Copy caption</button>` : `<span class="bad">${esc(r.error || 'Failed')}</span>`}</span></div>`;
 function studioView() {
   if (!S.owner) return ownerLine();
@@ -2547,7 +2547,7 @@ A.cppub = async () => {
   pubOv(C, 'wait');
   let platform_media = {};
   try {
-    if (C.plats.includes('discord') && dcBot() && !(C.dcSel || []).length) throw new Error('Pick at least one Discord channel');
+    if (C.plats.includes('discord') && dcBot() && !(C.dcSel || []).length) throw new Error((S.dc && !(S.dc.channels || []).length) ? 'No Discord channel found for this bot. Check that the bot can view and post in a text channel, then tap Refresh.' : 'Pick at least one Discord channel');
     try { platform_media = await cpPlatMedia(C); } catch (e) { throw new Error('Some photos could not be prepared for a platform. Tap Publish again.'); }
   } catch (e) { C.busy = ''; pubOv(C, 'err', needsBackend(e)); renderStack(); return; }
   const thumbs = thumbPayload(C), dc = C.dcSel || [];
@@ -2729,7 +2729,7 @@ A.cpdc = (d) => { const C = S.cp, cur = C.dcSel || []; C.dcSel = cur.includes(d.
 // AI pick: suggests channels for this post from the stored list. Only IDs in that list are used; no good match or an error falls back to the default channel.
 async function dcSuggest(C, quiet) {
   const seq = C.dcSeq = (C.dcSeq || 0) + 1;
-  const chs = S.dc?.channels || [], def = S.dc?.def || chs[0]?.id || null;
+  const chs = S.dc?.channels || [], def = (chs.some((c) => c.id === S.dc?.def) ? S.dc.def : chs[0]?.id) || null;
   const draft = C.drafts?.discord || Object.values(C.drafts || {})[0] || {};
   const text = (capText(draft) || C.note || '').slice(0, 4000);
   const media = C.files?.length ? C.files.map((f) => (f.type.startsWith('image/') ? 'image' : 'video')) : (C.post?.media || []).map((m) => m.type);
