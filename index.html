@@ -1807,10 +1807,11 @@ const MAX_FILES = 10, MAX_BYTES = 50 * 1024 * 1024, MAX_VIDEO_BYTES = 4 * 1024 *
 // True when some caption or title is in the boxes (from a Generate captions run, or typed).
 function capsExist(C) { return Object.values(C.drafts || {}).some((d) => d && (d.caption || d.title)); }
 // The permanent jump-cut hashtag: added once to every hashtag list of a post that has a video, on the platforms that take hashtags. It is never left out.
-const JUMP_TAG = 'jumpcut', JUMP_OFF = ['youtube', 'telegram', 'discord', 'whatsapp'];
+const JUMP_TAG = 'jangidcuts', OLD_JUMP_TAG = 'jumpcut', JUMP_OFF = ['youtube', 'telegram', 'discord', 'whatsapp'];
 const tagsText = (tags) => (tags || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' ');
 function jumpTags(C, p, tags) {
-  const list = (tags || []).map((h) => String(h).replace(/^#/, '').trim()).filter(Boolean);
+  // The old jumpcut tag is replaced: drafts saved before this change lose it here.
+  const list = (tags || []).map((h) => String(h).replace(/^#/, '').trim()).filter((h) => h && h.toLowerCase() !== OLD_JUMP_TAG);
   if (JUMP_OFF.includes(p) || !C.files.some((f) => f.kind === 'video')) return list;
   return list.some((h) => h.toLowerCase() === JUMP_TAG) ? list : [...list, JUMP_TAG];
 }
